@@ -6,10 +6,15 @@ export const googleProvider = new GoogleAuthProvider();
 export function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
-import { getFirestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";
-import { getAnalytics } from "firebase/analytics";
+import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
 
 // Your web app's Firebase configuration (from .env)
 const firebaseConfig = {
@@ -24,8 +29,34 @@ const firebaseConfig = {
 
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
-export const analytics = getAnalytics(app);
-export const db = getFirestore(app);
+
+// Analytics is deferred so it never competes with first paint.
+export let analytics: Analytics | undefined;
+if (typeof window !== "undefined") {
+  window.addEventListener("load", () => {
+    window.setTimeout(() => {
+      isSupported()
+        .then((ok) => {
+          if (ok) analytics = getAnalytics(app);
+        })
+        .catch(() => undefined);
+    }, 3000);
+  });
+}
+
+// IndexedDB cache lets repeat visits render Firestore data instantly.
+function createDb() {
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(app);
+  }
+}
+export const db = createDb();
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 export const functions = getFunctions(app);

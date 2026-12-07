@@ -10,7 +10,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { subscribeToAllOrders, updateOrderStatus } from "@/lib/adminService";
+import {
+  deleteOrder,
+  markCodAdvanceRefunded,
+  subscribeToAllOrders,
+  updateOrderStatus,
+} from "@/lib/adminService";
 import { db } from "@/lib/firebase";
 import type { AdminOrder } from "@/types/admin";
 import type { OrderStatus } from "@/types/index";
@@ -25,6 +30,7 @@ import {
   Package,
   Search,
   ShoppingCart,
+  Trash2,
   Truck,
   X,
   XCircle,
@@ -54,6 +60,13 @@ function formatDate(val: AdminOrder["createdAt"]): string {
   });
 }
 
+function toMs(val: AdminOrder["createdAt"] | undefined): number {
+  if (!val) return 0;
+  const d = typeof val === "string" ? new Date(val) : val.toDate();
+  const t = d.getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
 function formatCurrency(n: number) {
   return `₹${n.toLocaleString("en-IN")}`;
 }
@@ -72,6 +85,14 @@ function resolveItemSku(
     product?.variants?.find((variant) => variant.id === item.variantId)?.sku ||
     product?.sku ||
     "—"
+  );
+}
+
+function getCodAdvanceRefundStatus(order: AdminOrder) {
+  if ((order.codAdvanceAmount ?? 0) <= 0) return undefined;
+  return (
+    order.codAdvanceRefundStatus ??
+    (order.status === "cancelled" ? "pending" : undefined)
   );
 }
 
@@ -271,9 +292,16 @@ function OrderDetailDrawer({ order, onClose }: DrawerProps) {
   const [estimatedDelivery, setEstimatedDelivery] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [savingTracking, setSavingTracking] = useState(false);
+  const [savingRefund, setSavingRefund] = useState(false);
+  const [refundMarked, setRefundMarked] = useState(false);
   const [productSkuData, setProductSkuData] = useState<
     Record<string, ProductSkuData>
   >({});
+  const displayedRefundStatus =
+    (refundMarked ? "refunded" : order?.codAdvanceRefundStatus) ??
+    (order?.status === "cancelled" && (order.codAdvanceAmount ?? 0) > 0
+      ? "pending"
+      : undefined);
 
   useEffect(() => {
     if (!order) return;
@@ -329,6 +357,7 @@ function OrderDetailDrawer({ order, onClose }: DrawerProps) {
       setNewStatus(orderStatus);
       setTrackingId(orderTrackingId);
       setEstimatedDelivery(orderEstimatedDelivery);
+      setRefundMarked(false);
     }
   }, [orderId, orderStatus, orderTrackingId, orderEstimatedDelivery]);
 
@@ -363,6 +392,21 @@ function OrderDetailDrawer({ order, onClose }: DrawerProps) {
       toast.error("Failed to save tracking info. Please try again.");
     } finally {
       setSavingTracking(false);
+    }
+  }
+
+  async function handleMarkAdvanceRefunded() {
+    if (!order) return;
+    setSavingRefund(true);
+    try {
+      await markCodAdvanceRefunded(order.id);
+      setRefundMarked(true);
+      toast.success("COD advance marked as refunded");
+    } catch (error) {
+      console.error("Could not update COD advance refund status", error);
+      toast.error("Could not update refund status. Please try again.");
+    } finally {
+      setSavingRefund(false);
     }
   }
 
@@ -435,10 +479,23 @@ function OrderDetailDrawer({ order, onClose }: DrawerProps) {
                   Order Info
                 </h3>
                 <InfoRow label="Date" value={formatDate(order.createdAt)} />
+                {order.paymentGateway && (
+                  <InfoRow
+                    label="Payment method"
+                    value={order.paymentGateway === "cod" ? "Cash on Delivery (COD)" : order.paymentGateway}
+                  />
+                )}
                 {order.razorpayPaymentId && (
                   <InfoRow
                     label="Payment ID"
                     value={order.razorpayPaymentId}
+                    mono
+                  />
+                )}
+                {order.cashfreePaymentId && (
+                  <InfoRow
+                    label="Cashfree payment ID"
+                    value={order.cashfreePaymentId}
                     mono
                   />
                 )}
@@ -452,6 +509,62 @@ function OrderDetailDrawer({ order, onClose }: DrawerProps) {
                   <StatusPill status={order.status} />
                 </div>
               </section>
+
+              {order.paymentGateway === "cod" && (
+                <section
+                  className="rounded-xl p-4 space-y-2"
+                  style={{
+                    background: "oklch(0.15 0.03 243 / 0.5)",
+                    border: "1px solid oklch(0.22 0.05 243 / 0.3)",
+                  }}
+                >
+                  <h3
+                    className="text-xs font-semibold uppercase tracking-widest"
+                    style={{ color: "oklch(0.55 0.05 243)" }}
+                  >
+                    COD Advance & Refund
+                  </h3>
+                  {(order.codAdvanceAmount ?? 0) > 0 ? (
+                    <>
+                      <InfoRow
+                        label="Advance paid"
+                        value={formatCurrency(order.codAdvanceAmount ?? 0)}
+                      />
+                      <InfoRow
+                        label="Balance due"
+                        value={formatCurrency(Math.max(0, order.total - (order.codAdvanceAmount ?? 0)))}
+                      />
+                      <p className="text-xs text-white/55">
+                        Refund before shipment only. After shipment the advance is non-refundable.
+                        Refunds must be processed manually.
+                      </p>
+                      {displayedRefundStatus && (
+                        <InfoRow
+                          label="Refund status"
+                          value={displayedRefundStatus.replace("_", " ")}
+                        />
+                      )}
+                      {displayedRefundStatus === "pending" && (
+                        <button
+                          type="button"
+                          disabled={savingRefund}
+                          onClick={() => void handleMarkAdvanceRefunded()}
+                          className="w-full py-2 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50"
+                          style={{
+                            background: "linear-gradient(135deg, oklch(0.55 0.14 145), oklch(0.65 0.16 145))",
+                          }}
+                        >
+                          {savingRefund ? "Saving…" : "Mark advance refunded"}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-xs text-white/55">
+                      No COD advance is recorded for this order, so there is no advance refund to process.
+                    </p>
+                  )}
+                </section>
+              )}
 
               {/* Order Timeline */}
               <section
@@ -759,6 +872,11 @@ export default function AdminOrdersPage() {
   const [rowStatus, setRowStatus] = useState<Record<string, string>>({});
   const [rowUpdating, setRowUpdating] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Subscribe to real-time orders
   useEffect(() => {
@@ -792,7 +910,7 @@ export default function AdminOrdersPage() {
   }, [orders]);
 
   // Filtered + searched orders — page resets when filter key changes
-  const filterKey = `${activeTab}::${search}`;
+  const filterKey = `${activeTab}::${search}::${dateFrom}::${dateTo}::${sortDir}`;
   const prevFilterKeyRef = useRef(filterKey);
   if (prevFilterKeyRef.current !== filterKey) {
     prevFilterKeyRef.current = filterKey;
@@ -813,14 +931,81 @@ export default function AdminOrdersPage() {
           (o.customerEmail ?? "").toLowerCase().includes(q),
       );
     }
-    return list;
-  }, [orders, activeTab, search]);
+    if (dateFrom) {
+      const from = new Date(`${dateFrom}T00:00:00`).getTime();
+      list = list.filter((o) => toMs(o.createdAt) >= from);
+    }
+    if (dateTo) {
+      const to = new Date(`${dateTo}T23:59:59.999`).getTime();
+      list = list.filter((o) => toMs(o.createdAt) <= to);
+    }
+    return [...list].sort((a, b) =>
+      sortDir === "desc"
+        ? toMs(b.createdAt) - toMs(a.createdAt)
+        : toMs(a.createdAt) - toMs(b.createdAt),
+    );
+  }, [orders, activeTab, search, dateFrom, dateTo, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const allPageSelected =
+    paginated.length > 0 && paginated.every((o) => selectedIds.has(o.id));
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const togglePageSelection = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) for (const o of paginated) next.delete(o.id);
+      else for (const o of paginated) next.add(o.id);
+      return next;
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete ${ids.length} selected order(s) permanently? This cannot be undone.`,
+      )
+    )
+      return;
+    setBulkDeleting(true);
+    const results = await Promise.allSettled(ids.map((id) => deleteOrder(id)));
+    const failed = results.filter((r) => r.status === "rejected").length;
+    setSelectedIds(new Set());
+    setBulkDeleting(false);
+    if (failed) toast.error(`${failed} order(s) could not be deleted`);
+    else toast.success(`${ids.length} order(s) deleted`);
+  };
+
   const handleTabChange = useCallback((tab: AllStatus) => {
     setActiveTab(tab);
+  }, []);
+
+  const handleDeleteOrder = useCallback(async (order: AdminOrder) => {
+    if (
+      !window.confirm(
+        `Delete order ${order.id} permanently? This cannot be undone.`,
+      )
+    )
+      return;
+    try {
+      await deleteOrder(order.id);
+      setSelectedOrder((cur) => (cur?.id === order.id ? null : cur));
+      toast.success("Order deleted");
+    } catch {
+      toast.error("Failed to delete order");
+    }
   }, []);
 
   const handleQuickStatusUpdate = useCallback(async (order: AdminOrder) => {
@@ -941,6 +1126,63 @@ export default function AdminOrdersPage() {
           })}
         </motion.div>
 
+        {/* Date filter, sort & bulk actions */}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs text-white/50 flex flex-col gap-1">
+            From
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-8 rounded-md px-2 text-xs text-white border border-slate-700/50 bg-transparent"
+            />
+          </label>
+          <label className="text-xs text-white/50 flex flex-col gap-1">
+            To
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-8 rounded-md px-2 text-xs text-white border border-slate-700/50 bg-transparent"
+            />
+          </label>
+          <label className="text-xs text-white/50 flex flex-col gap-1">
+            Sort
+            <select
+              value={sortDir}
+              onChange={(e) => setSortDir(e.target.value as "desc" | "asc")}
+              className="h-8 rounded-md px-2 text-xs text-white border border-slate-700/50 bg-slate-900"
+            >
+              <option value="desc">Newest first</option>
+              <option value="asc">Oldest first</option>
+            </select>
+          </label>
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+              className="h-8 px-3 text-xs rounded-md text-white/70 border border-slate-700/50"
+            >
+              Clear dates
+            </button>
+          )}
+          {selectedIds.size > 0 && (
+            <button
+              type="button"
+              disabled={bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+              className="h-8 px-3 text-xs rounded-md font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-50 flex items-center gap-1.5 ml-auto"
+              data-ocid="orders-bulk-delete"
+            >
+              <Trash2 size={13} />
+              {bulkDeleting ? "Deleting…" : `Delete selected (${selectedIds.size})`}
+            </button>
+          )}
+        </div>
+
         {/* Table */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -961,6 +1203,14 @@ export default function AdminOrdersPage() {
                     borderBottom: "1px solid oklch(0.22 0.05 243 / 0.35)",
                   }}
                 >
+                  <th className="px-4 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={togglePageSelection}
+                      aria-label="Select all orders on this page"
+                    />
+                  </th>
                   {[
                     "Order ID",
                     "Customer",
@@ -992,7 +1242,7 @@ export default function AdminOrdersPage() {
                   </>
                 ) : paginated.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-16 text-center">
+                    <td colSpan={8} className="py-16 text-center">
                       <div
                         className="inline-flex flex-col items-center gap-3"
                         data-ocid="orders-empty-state"
@@ -1058,6 +1308,17 @@ export default function AdminOrdersPage() {
                       onClick={() => setSelectedOrder(order)}
                       data-ocid={`order-row-${order.id}`}
                     >
+                      <td
+                        className="px-4 py-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(order.id)}
+                          onChange={() => toggleSelect(order.id)}
+                          aria-label={`Select order ${order.id}`}
+                        />
+                      </td>
                       <td className="px-4 py-3">
                         <CopyableId id={order.id} truncate />
                       </td>
@@ -1088,7 +1349,8 @@ export default function AdminOrdersPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <div className="flex items-center gap-2">
                           <StatusPill status={order.status} />
                           {order.status === "cancelled" && (
                             <span
@@ -1102,6 +1364,40 @@ export default function AdminOrdersPage() {
                               ⚠ Alert
                             </span>
                           )}
+                          </div>
+                          {order.paymentGateway === "cod" &&
+                            (order.codAdvanceAmount ?? 0) > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="text-[10px] text-white/45">
+                                  Advance {formatCurrency(order.codAdvanceAmount ?? 0)}
+                                </span>
+                                {getCodAdvanceRefundStatus(order) && (
+                                  <span
+                                    className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold capitalize"
+                                    style={{
+                                      background:
+                                        getCodAdvanceRefundStatus(order) === "pending"
+                                          ? "oklch(0.71 0.17 48 / 0.18)"
+                                          : getCodAdvanceRefundStatus(order) === "refunded"
+                                            ? "oklch(0.55 0.17 145 / 0.18)"
+                                            : "oklch(0.65 0.20 20 / 0.16)",
+                                      color:
+                                        getCodAdvanceRefundStatus(order) === "pending"
+                                          ? "oklch(0.88 0.12 48)"
+                                          : getCodAdvanceRefundStatus(order) === "refunded"
+                                            ? "oklch(0.78 0.14 145)"
+                                            : "oklch(0.78 0.14 22)",
+                                    }}
+                                  >
+                                    {getCodAdvanceRefundStatus(order)?.replace("_", " ")}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          {order.paymentGateway === "cod" &&
+                            (order.codAdvanceAmount ?? 0) <= 0 && (
+                              <span className="text-[10px] text-white/45">COD · no advance recorded</span>
+                            )}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -1196,6 +1492,16 @@ export default function AdminOrdersPage() {
                             }}
                           >
                             <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteOrder(order)}
+                            className="p-1.5 rounded-lg transition-all text-red-400 hover:bg-red-500/15 hover:text-red-300"
+                            aria-label="Delete order"
+                            title="Delete order"
+                            data-ocid={`delete-order-${order.id}`}
+                          >
+                            <Trash2 size={15} />
                           </button>
                         </div>
                       </td>

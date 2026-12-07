@@ -10,8 +10,14 @@ const DOCUMENT_MIME_TO_EXTENSIONS: Record<string, string[]> = {
   "application/pdf": ["pdf"],
 };
 
+const VIDEO_MIME_TO_EXTENSIONS: Record<string, string[]> = {
+  "video/mp4": ["mp4"],
+  "video/webm": ["webm"],
+};
+
 const IMAGE_MIME_TYPES = new Set(Object.keys(IMAGE_MIME_TO_EXTENSIONS));
 const DOCUMENT_MIME_TYPES = new Set(Object.keys(DOCUMENT_MIME_TO_EXTENSIONS));
+const VIDEO_MIME_TYPES = new Set(Object.keys(VIDEO_MIME_TO_EXTENSIONS));
 
 const IMAGE_EXTENSIONS = new Set(
   Object.values(IMAGE_MIME_TO_EXTENSIONS).flat(),
@@ -19,6 +25,7 @@ const IMAGE_EXTENSIONS = new Set(
 const DOCUMENT_EXTENSIONS = new Set(
   Object.values(DOCUMENT_MIME_TO_EXTENSIONS).flat(),
 );
+const VIDEO_EXTENSIONS = new Set(Object.values(VIDEO_MIME_TO_EXTENSIONS).flat());
 
 const BLOCKED_EXTENSIONS = new Set([
   "exe",
@@ -45,12 +52,18 @@ const BLOCKED_EXTENSIONS = new Set([
 const KNOWN_SAFE_EXTENSIONS = new Set([
   ...IMAGE_EXTENSIONS,
   ...DOCUMENT_EXTENSIONS,
+  ...VIDEO_EXTENSIONS,
 ]);
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_DOCUMENT_SIZE_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_SIZE_BYTES = 25 * 1024 * 1024;
 
-export type AdminUploadPolicy = "image" | "image-or-pdf";
+export type AdminUploadPolicy =
+  | "image"
+  | "video"
+  | "image-or-video"
+  | "image-or-pdf";
 
 export type AdminUploadValidationResult =
   | { ok: true }
@@ -78,6 +91,12 @@ function getAllowedMimesByPolicy(policy: AdminUploadPolicy): Set<string> {
   if (policy === "image") {
     return IMAGE_MIME_TYPES;
   }
+  if (policy === "video") {
+    return VIDEO_MIME_TYPES;
+  }
+  if (policy === "image-or-video") {
+    return new Set([...IMAGE_MIME_TYPES, ...VIDEO_MIME_TYPES]);
+  }
   return new Set([...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES]);
 }
 
@@ -88,6 +107,9 @@ function isAllowedMimeExtensionPair(mime: string, extension: string): boolean {
   const docExts = DOCUMENT_MIME_TO_EXTENSIONS[mime];
   if (docExts) return docExts.includes(extension);
 
+  const videoExts = VIDEO_MIME_TO_EXTENSIONS[mime];
+  if (videoExts) return videoExts.includes(extension);
+
   return false;
 }
 
@@ -97,6 +119,10 @@ function isImageMime(mime: string): boolean {
 
 function isDocumentMime(mime: string): boolean {
   return DOCUMENT_MIME_TYPES.has(mime);
+}
+
+function isVideoMime(mime: string): boolean {
+  return VIDEO_MIME_TYPES.has(mime);
 }
 
 export function validateAdminUploadFile(
@@ -123,7 +149,7 @@ export function validateAdminUploadFile(
     return {
       ok: false,
       message:
-        "This file type is not allowed for security reasons. Please upload an image or PDF.",
+        "This file type is not allowed for security reasons. Please upload an image, short video, or PDF.",
     };
   }
 
@@ -131,7 +157,7 @@ export function validateAdminUploadFile(
     return {
       ok: false,
       message:
-        "Unsupported file MIME type. Please upload a valid image or PDF.",
+        "Unsupported file MIME type. Please upload a valid image, MP4/WebM video, or PDF.",
     };
   }
 
@@ -139,7 +165,7 @@ export function validateAdminUploadFile(
     return {
       ok: false,
       message:
-        "File extension does not match the file type. Please check the file and try again.",
+        "File extension does not match its type. Please upload a valid image, MP4/WebM video, or PDF.",
     };
   }
 
@@ -157,10 +183,31 @@ export function validateAdminUploadFile(
     };
   }
 
+  if (isVideoMime(mime) && file.size > MAX_VIDEO_SIZE_BYTES) {
+    return {
+      ok: false,
+      message: "Video is too large. Maximum allowed size is 25 MB.",
+    };
+  }
+
   if (policy === "image" && !isImageMime(mime)) {
     return {
       ok: false,
       message: "Only image files are allowed for this upload.",
+    };
+  }
+
+  if (policy === "video" && !isVideoMime(mime)) {
+    return {
+      ok: false,
+      message: "Only MP4 or WebM videos are allowed for this upload.",
+    };
+  }
+
+  if (policy === "image-or-video" && !isImageMime(mime) && !isVideoMime(mime)) {
+    return {
+      ok: false,
+      message: "Only image, GIF, MP4, or WebM files are allowed for this upload.",
     };
   }
 

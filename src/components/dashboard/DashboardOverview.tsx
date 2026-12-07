@@ -33,7 +33,9 @@ function SkeletonRow() {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Date pending";
+  return date.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -196,7 +198,17 @@ export function DashboardOverview({ addressCount = 0, onNavigate }: Props) {
             {recentOrders.map((order) => (
               <div
                 key={order.id}
-                className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-white/5 transition-colors"
+                role="button"
+                tabIndex={0}
+                onClick={() => onNavigate?.("orders")}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onNavigate?.("orders");
+                  }
+                }}
+                className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none transition-colors cursor-pointer"
+                aria-label={`View order ${order.id}`}
               >
                 <span className="text-xs font-mono text-slate-300">
                   #{order.id.slice(-8).toUpperCase()}

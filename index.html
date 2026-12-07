@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tinkro: Build Code Innovate.</title>
+    <style>html,body{background:#0b1a2e;margin:0}</style>
     <meta name="description" content="Tinkro is a premium robotics & STEM brand for schools, students, and makers. Explore robotics kits, Arduino, AI kits, and full lab setups." />
     <meta property="og:title" content="Tinkro : Build Code Innovate." />
     <meta property="og:description" content="Premium robotics kits and STEM lab solutions for schools and students." />
@@ -14,6 +15,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://tinkro.in/assets/brand/logo.png" />
     <link rel="canonical" href="https://tinkro.in/" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="dns-prefetch" href="//firestore.googleapis.com" />
     <link rel="preconnect" href="https://firebasestorage.googleapis.com" crossorigin />
     <link rel="dns-prefetch" href="//firebasestorage.googleapis.com" />
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
@@ -29,6 +32,12 @@
     <meta name="apple-mobile-web-app-title" content="Tinkro" />
     <link rel="apple-touch-icon" href="/tinkro-favicon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <script>
+      if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) {
+        document.querySelector('link[rel="manifest"]').setAttribute("href", "/admin-manifest.json");
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute("content", "Tinkro Admin");
+      }
+    </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

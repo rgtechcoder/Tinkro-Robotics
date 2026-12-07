@@ -205,6 +205,38 @@
     @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
   }
 
+  .gradient-text-light {
+    @apply bg-gradient-to-r from-sky-300 to-cyan-300 bg-clip-text text-transparent;
+  }
+
+  .hide-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-products-sticky-scrollbar::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .admin-products-sticky-scrollbar::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.95);
+    border-radius: 9999px;
+  }
+
+  .admin-products-sticky-scrollbar::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, #fb923c, #38bdf8);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 9999px;
+  }
+
+  .admin-products-sticky-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(90deg, #fdba74, #7dd3fc);
+  }
+
   .gradient-text-orange {
     background: var(--gradient-orange);
     -webkit-background-clip: text;
@@ -452,6 +484,20 @@
   }
   to {
     width: 0%;
+  }
+}
+
+.whatsapp-float-intro {
+  animation: whatsapp-float-intro 1s ease-in-out 5;
+}
+
+@keyframes whatsapp-float-intro {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
   }
 }
 

@@ -583,6 +583,7 @@ import {
   type QuerySnapshot,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { fuzzyMatchesText, normalizeText, suggestCorrection } from "@/lib/fuzzy";
 import { normalizeProducts, withProductSeoDefaults } from "@/lib/productSeoModel";
 import { parseProductRouteParam, slugify } from "@/lib/slug";
 
@@ -711,33 +712,7 @@ function createCollectionStore<T>(collectionName: string) {
     );
   };
 
-  const load = async () => {
-    if (store.inflight || store.initialized) return;
-    store.inflight = true;
-    store.loading = true;
-    notify();
-    try {
-      const queryRef =
-        collectionName === "products"
-          ? query(collection(db, collectionName), orderBy("createdAt", "desc"), limit(200))
-          : collectionName === "blogs"
-            ? query(collection(db, collectionName), orderBy("publishedAt", "desc"), limit(50))
-            : collection(db, collectionName);
-      const snapshot = await getDocs(queryRef);
-      applySnapshot(snapshot);
-    } catch {
-      if (store.data.length > 0) {
-        store.error = null;
-      } else {
-        store.error = "Failed to load data";
-      }
-      store.loading = false;
-      store.inflight = false;
-      notify();
-    }
-  };
-
-  const useCollection = (): StoreState<T> => {
+  const useCollection = (enabled = true): StoreState<T> => {
     const [state, setState] = useState<StoreState<T>>({
       data: store.data,
       loading: !store.initialized,
@@ -746,14 +721,11 @@ function createCollectionStore<T>(collectionName: string) {
 
     useEffect(() => {
       store.listeners.add(setState);
-      connectLiveUpdates();
-      if (!store.initialized) {
-        void load();
-      }
+      if (enabled) connectLiveUpdates();
       return () => {
         store.listeners.delete(setState);
       };
-    }, []);
+    }, [enabled]);
 
     return state;
   };
@@ -816,14 +788,59 @@ export function useFeaturedProducts(limitCount = 12): {
   loading: boolean;
   error: string | null;
 } {
-  const { data, loading, error } = productsStore.useCollection();
-  const activeProducts = data.filter(isProductActive);
-  const markedFeatured = activeProducts.filter((product) => product.isBestSeller);
-  const products = (markedFeatured.length > 0 ? markedFeatured : activeProducts).slice(
-    0,
-    limitCount,
-  );
-  return { products, loading, error };
+  const [state, setState] = useState<{
+    products: AdminProduct[];
+    loading: boolean;
+    error: string | null;
+  }>(() => {
+    const cached = readCachedCollection<AdminProduct>("featured");
+    return { products: cached ?? [], loading: !cached, error: null };
+  });
+
+  useEffect(() => {
+    let active = true;
+    // Small targeted query so the home page never waits on the full catalog.
+    void (async () => {
+      try {
+        let snap = await getDocs(
+          query(
+            collection(db, "products"),
+            where("isBestSeller", "==", true),
+            limit(limitCount * 2),
+          ),
+        );
+        if (snap.empty) {
+          snap = await getDocs(
+            query(
+              collection(db, "products"),
+              orderBy("createdAt", "desc"),
+              limit(limitCount * 2),
+            ),
+          );
+        }
+        const items = normalizeProducts(
+          snap.docs.map((d) => ({ id: d.id, ...d.data() })) as AdminProduct[],
+        )
+          .filter(isProductActive)
+          .slice(0, limitCount);
+        writeCachedCollection("featured", items);
+        if (active) setState({ products: items, loading: false, error: null });
+      } catch {
+        if (active) {
+          setState((s) => ({
+            products: s.products,
+            loading: false,
+            error: s.products.length ? null : "Failed to load data",
+          }));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [limitCount]);
+
+  return state;
 }
 
 export async function searchProducts(
@@ -978,10 +995,48 @@ export function searchProductsInList(
     scored.push({ product, rank });
   }
 
+  // Typo tolerance: when nothing matches exactly, retry with fuzzy word matching
+  // so "arduno" or "sensr" still finds the right products.
+  if (scored.length === 0) {
+    for (const product of products) {
+      const words = productSearchWords(product);
+      if (fuzzyMatchesText(tokens, words)) {
+        scored.push({ product, rank: 4 });
+      }
+    }
+  }
+
   scored.sort(
     (a, b) => a.rank - b.rank || a.product.name.localeCompare(b.product.name),
   );
   return scored.map((entry) => entry.product);
+}
+
+function productSearchWords(product: AdminProduct): string[] {
+  return [
+    product.name,
+    product.sku,
+    product.category,
+    product.subCategory,
+    product.brand,
+    ...(Array.isArray(product.tags) ? product.tags : []),
+  ]
+    .map(normalizeText)
+    .join(" ")
+    .split(" ")
+    .filter(Boolean);
+}
+
+/** "Did you mean ...?" correction for a query that matches nothing exactly. */
+export function getSearchCorrection(
+  products: AdminProduct[],
+  term: string,
+): string | null {
+  const vocabulary = new Set<string>();
+  for (const product of products) {
+    for (const word of productSearchWords(product)) vocabulary.add(word);
+  }
+  return suggestCorrection(term, vocabulary);
 }
 
 const productsStore = createCollectionStore<AdminProduct>("products");
@@ -1002,12 +1057,12 @@ function isProductActive(product: AdminProduct) {
   return product.isActive !== false;
 }
 
-export function useProducts(): {
+export function useProducts(enabled = true): {
   products: AdminProduct[];
   loading: boolean;
   error: string | null;
 } {
-  const { data, loading, error } = productsStore.useCollection();
+  const { data, loading, error } = productsStore.useCollection(enabled);
   // Sort products by 'order' (ascending) then by name. If order absent, treat as 99999 so explicit orders float to top.
   const products = useMemo(
     () =>
@@ -1106,12 +1161,24 @@ export function useProductById(id: string) {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(collectionError);
 
+  // Synchronous fast-path: if the collection (cache or live) already has the
+  // product, expose it on the first render so no skeleton is shown.
+  const memoryProduct = useMemo(() => {
+    const byId = products.find((p) => p.id === parsedId || p.id === id);
+    if (byId) return byId;
+    const targetSlug = slug ? slugify(slug) : slugify(id);
+    return (
+      products.find((p) => p.seoSlug && slugify(p.seoSlug) === targetSlug) ||
+      products.find((p) => slugify(p.name) === targetSlug) ||
+      null
+    );
+  }, [products, id, parsedId, slug]);
+
   useEffect(() => {
     let active = true;
 
     setLoading(true);
     setError(collectionError);
-    // Debug: trace resolution attempts for intermittent product-not-found cases
     try {
       console.debug?.('[useProductById] start', { id, parsedId, slug, productsCount: products.length, collectionLoading });
     } catch (err) {
@@ -1279,7 +1346,11 @@ export function useProductById(id: string) {
     };
   }, [id, parsedId, slug, products, collectionError, collectionLoading]);
 
-  return { product, loading, error };
+  return {
+    product: memoryProduct ?? product,
+    loading: loading && !memoryProduct,
+    error,
+  };
 }
 
 // SINGLE BLOG

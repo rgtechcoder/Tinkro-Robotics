@@ -15,7 +15,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
       data-ocid="testimonial-card"
     >
       <Quote className="w-6 h-6 text-accent/60 shrink-0" />
-      <p className="text-black text-base leading-relaxed flex-1">
+      <p className="text-white/80 text-base leading-relaxed flex-1">
         "{testimonial.content}"
       </p>
       <div className="flex gap-0.5">
@@ -37,7 +37,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
             {testimonial.name}
           </p>
           <p className="text-white/50 text-xs truncate">
-            {testimonial.role}, {testimonial.organization}
+            {[testimonial.role, testimonial.organization].filter(Boolean).join(", ")}
           </p>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function TestimonialsSection({ testimonials }: TestimonialsProps) {
 
   return (
     <section
-      className="py-24 bg-[oklch(0.08_0.02_258)] relative overflow-hidden"
+      className="py-14 sm:py-24 bg-[oklch(0.08_0.02_258)] relative overflow-hidden"
       id="testimonials"
     >
       {/* Background glow */}
@@ -96,12 +96,12 @@ export function TestimonialsSection({ testimonials }: TestimonialsProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
-          className="text-center mb-16 space-y-4"
+          className="text-center mb-10 sm:mb-16 space-y-3 sm:space-y-4"
         >
           <p className="text-accent font-semibold text-sm tracking-widest uppercase">
             Testimonials
           </p>
-          <h2 className="font-display font-bold text-4xl lg:text-5xl text-white">
+          <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-white">
             Trusted by Schools &{" "}
             <span className="gradient-text">Makers Nationwide</span>
           </h2>
@@ -132,7 +132,7 @@ export function TestimonialsSection({ testimonials }: TestimonialsProps) {
           </div>
 
           {/* Controls */}
-          <div className="flex items-center justify-center gap-4 mt-10">
+          <div className="flex items-center justify-center gap-4 mt-8 sm:mt-10">
             <button
               type="button"
               onClick={scrollPrev}

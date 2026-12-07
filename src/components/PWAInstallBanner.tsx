@@ -1,45 +1,31 @@
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 const DISMISS_KEY = "tinkro-pwa-banner-dismissed";
 
 export function PWAInstallBanner() {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
+  const { isInstallAvailable, promptInstall } = usePwaInstall();
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem(DISMISS_KEY) === "true") return;
-
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setVisible(true);
-    };
-
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    setDismissed(localStorage.getItem(DISMISS_KEY) === "true");
   }, []);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      setVisible(false);
-      setDeferredPrompt(null);
+    try {
+      await promptInstall();
+    } catch (error) {
+      console.error("Unable to open the PWA installation prompt.", error);
     }
   };
 
   const handleDismiss = () => {
-    setVisible(false);
+    setDismissed(true);
     localStorage.setItem(DISMISS_KEY, "true");
   };
+
+  const visible = isInstallAvailable && !dismissed;
 
   return (
     <AnimatePresence>

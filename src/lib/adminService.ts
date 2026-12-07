@@ -462,6 +462,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -614,6 +615,15 @@ export async function updateEnquiry(
   await updateDoc(doc(db, "enquiries", id), data);
 }
 
+export async function deleteOrder(id: string): Promise<void> {
+  await deleteDoc(doc(db, "orders", id));
+}
+
+// Removes the user's Firestore record (not the Firebase Auth account).
+export async function deleteUserRecord(id: string): Promise<void> {
+  await deleteDoc(doc(db, "users", id));
+}
+
 export async function deleteEnquiry(id: string): Promise<void> {
   await deleteDoc(doc(db, "enquiries", id));
 }
@@ -709,7 +719,37 @@ export async function updateOrderStatus(
   if (trackingId !== undefined) payload.trackingId = trackingId || null;
   if (estimatedDelivery !== undefined)
     payload.estimatedDelivery = estimatedDelivery || null;
-  await updateDoc(doc(db, "orders", id), payload);
+  const orderRef = doc(db, "orders", id);
+  const orderSnap = await getDoc(orderRef);
+  if (!orderSnap.exists()) throw new Error("Order not found");
+  const order = orderSnap.data() as AdminOrder;
+  if (status === "shipped" && order.status !== "shipped") {
+    payload.shippedAt = serverTimestamp();
+  }
+  if (
+    (status === "shipped" || status === "delivered") &&
+    order.paymentGateway === "cod" &&
+    (order.codAdvanceAmount ?? 0) > 0
+  ) {
+    payload.codAdvanceRefundStatus = "not_eligible";
+  } else if (
+    status === "cancelled" &&
+    order.paymentGateway === "cod" &&
+    (order.codAdvanceAmount ?? 0) > 0
+  ) {
+    payload.codAdvanceRefundStatus =
+      order.status === "shipped" || order.status === "delivered"
+        ? "not_eligible"
+        : "pending";
+  }
+  await updateDoc(orderRef, payload);
+}
+
+export async function markCodAdvanceRefunded(id: string): Promise<void> {
+  await updateDoc(doc(db, "orders", id), {
+    codAdvanceRefundStatus: "refunded",
+    codAdvanceRefundedAt: serverTimestamp(),
+  });
 }
 
 // ================= BLOG =================
@@ -869,10 +909,14 @@ const storage = getStorage();
 
 export async function uploadCategoryImage(file: File) {
   assertValidAdminUploadFile(file, "image");
-  const safeName = normalizeUploadFilename(file.name);
+  const { optimizeImageForUpload } = await import("./imageOptimization");
+  const optimizedFile = await optimizeImageForUpload(file, 800);
+  const safeName = normalizeUploadFilename(optimizedFile.name);
   const storageRef = ref(storage, `categories/${Date.now()}_${safeName}`);
   
-  await uploadBytes(storageRef, file);
+  await uploadBytes(storageRef, optimizedFile, {
+    contentType: optimizedFile.type,
+  });
   
   const url = await getDownloadURL(storageRef);
   return url;
@@ -960,22 +1004,52 @@ export async function updateBanner(
   await updateDoc(doc(db, "banners", id), stripUndefined(data));
 }
 
+export async function removeBannerMedia(id: string): Promise<void> {
+  await updateDoc(doc(db, "banners", id), {
+    imageUrl: deleteField(),
+    videoUrl: deleteField(),
+  });
+}
+
+export async function removeBannerImage(id: string): Promise<void> {
+  await removeBannerMedia(id);
+}
+
 export async function deleteBanner(id: string): Promise<void> {
   await deleteDoc(doc(db, "banners", id));
+}
+
+export async function uploadBannerMedia(
+  file: File,
+  bannerId: string,
+): Promise<{ url: string; type: "image" | "video" }> {
+  const type = file.type.toLowerCase().startsWith("video/") ? "video" : "image";
+  assertValidAdminUploadFile(file, type);
+  let optimizedFile = file;
+  if (type === "image") {
+    const { optimizeImageForUpload } = await import("./imageOptimization");
+    optimizedFile = await optimizeImageForUpload(file, 1600);
+  }
+  const safeName = normalizeUploadFilename(optimizedFile.name);
+  const storageRef = ref(
+    storage,
+    `banners/${bannerId}/${Date.now()}_${safeName}`,
+  );
+  await uploadBytes(storageRef, optimizedFile, {
+    contentType: optimizedFile.type,
+  });
+  return { url: await getDownloadURL(storageRef), type };
 }
 
 export async function uploadBannerImage(
   file: File,
   bannerId: string,
 ): Promise<string> {
-  assertValidAdminUploadFile(file, "image");
-  const safeName = normalizeUploadFilename(file.name);
-  const storageRef = ref(
-    storage,
-    `banners/${bannerId}/${Date.now()}_${safeName}`,
-  );
-  await uploadBytes(storageRef, file);
-  return getDownloadURL(storageRef);
+  const media = await uploadBannerMedia(file, bannerId);
+  if (media.type !== "image") {
+    throw new Error("This helper only accepts image files.");
+  }
+  return media.url;
 }
 
 // ================= MEDIA =================

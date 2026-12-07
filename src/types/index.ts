@@ -141,6 +141,7 @@ export interface CartItem {
   image: string;
   price: number;
   quantity: number;
+  minOrderQty?: number;
   // Optional variant metadata for pack-of purchases
   variantId?: string;
   variantLabel?: string;
@@ -152,6 +153,7 @@ export interface WishlistItem {
   name: string;
   image: string;
   price: number;
+  minOrderQty?: number;
 }
 
 export interface Address {
@@ -196,6 +198,11 @@ export interface Order {
   cashfreeCfOrderId?: string | null;
   trackingId?: string | null;
   estimatedDelivery?: string;
+  paidAmount?: number;
+  codAdvanceAmount?: number;
+  codAdvanceRefundStatus?: "pending" | "refunded" | "not_eligible" | "not_required";
+  codAdvanceRefundedAt?: string;
+  shippedAt?: string;
 }
 
 export interface Coupon {

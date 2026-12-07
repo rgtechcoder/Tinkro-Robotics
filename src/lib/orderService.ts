@@ -84,21 +84,31 @@ export async function getUserOrders(userId: string): Promise<Order[]> {
 export function subscribeToUserOrders(
   userId: string,
   callback: (orders: Order[]) => void,
+  onError?: (error: Error) => void,
 ): () => void {
   const q = query(
     collection(db, "orders"),
     where("userId", "==", userId),
   );
-  return onSnapshot(q, (snap) => {
-    const data = snap.docs.map((docSnap) => {
-      const raw = { id: docSnap.id, ...docSnap.data() } as Order;
-      return normalizeDates(raw, ["createdAt"]);
-    });
-    const sorted = data.sort((a, b) =>
-      new Date(String(b.createdAt)).getTime() - new Date(String(a.createdAt)).getTime(),
-    );
-    callback(sorted);
-  });
+  return onSnapshot(
+    q,
+    (snap) => {
+      const data = snap.docs.map((docSnap) => {
+        const raw = { id: docSnap.id, ...docSnap.data() } as Order;
+        return normalizeDates(raw, ["createdAt"]);
+      });
+      const sorted = data.sort((a, b) => {
+        const bTime = Date.parse(String(b.createdAt));
+        const aTime = Date.parse(String(a.createdAt));
+        return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
+      });
+      callback(sorted);
+    },
+    (error) => {
+      console.error("Could not load user orders", error);
+      onError?.(error);
+    },
+  );
 }
 
 export async function getOrderById(orderId: string): Promise<Order | null> {
@@ -118,13 +128,26 @@ export async function hasUserRedeemedCoupon(
 }
 
 export async function cancelOrder(orderId: string): Promise<void> {
+  const orderRef = doc(db, "orders", orderId);
+  const orderSnap = await getDoc(orderRef);
+  if (!orderSnap.exists()) throw new Error("Order not found");
+  const order = orderSnap.data() as Order;
+  if (order.status !== "placed") {
+    throw new Error("Only placed orders can be cancelled.");
+  }
+  const codAdvanceRefundStatus =
+    order.paymentGateway === "cod" && (order.codAdvanceAmount ?? 0) > 0
+      ? "pending"
+      : undefined;
   const cancelOrderFn = httpsCallable(functions, "cancelOrder");
   try {
     await cancelOrderFn({ orderId });
   } catch (error) {
     console.warn("cancelOrder callable failed, falling back to direct order update", error);
-    await updateDoc(doc(db, "orders", orderId), {
+    await updateDoc(orderRef, {
       status: "cancelled",
+      ...(codAdvanceRefundStatus ? { codAdvanceRefundStatus } : {}),
     });
+    return;
   }
 }

@@ -35,6 +35,7 @@ export interface AdminProduct {
   reviews: number;
   inStock: boolean;
   stock: number;
+  minOrderQty?: number;
   discount: number;
   sku: string;
   tags: string[];
@@ -98,6 +99,7 @@ export interface AdminProduct {
     content: string;
   }[];
   demoVideoUrl?: string;
+  manualUrl?: string;
   // Pack/variant pricing for admin-managed packs (e.g., Pack of 1, Pack of 5, Pack of 10)
   variants?: {
     id: string;
@@ -139,10 +141,19 @@ export interface AdminOrder {
   status: OrderStatus | "processing";
   createdAt: Timestamp | string;
   address: Address;
+  paymentGateway?: "razorpay" | "cashfree" | "cod";
   trackingId?: string | null;
   estimatedDelivery?: string;
   razorpayPaymentId?: string;
   razorpayOrderId?: string;
+  cashfreeOrderId?: string;
+  cashfreePaymentId?: string | null;
+  cashfreeCfOrderId?: string | null;
+  paidAmount?: number;
+  codAdvanceAmount?: number;
+  codAdvanceRefundStatus?: "pending" | "refunded" | "not_eligible" | "not_required";
+  codAdvanceRefundedAt?: Timestamp | string;
+  shippedAt?: Timestamp | string;
 }
 
 export interface AdminLabSetup {
@@ -361,8 +372,11 @@ export interface AdminBanner {
   title: string;
   description?: string;
   imageUrl?: string;
+  videoUrl?: string;
+  order?: number;
   ctaText?: string;
   ctaLink?: string;
+  productId?: string;
   type: "banner" | "popup";
   position?: "top" | "bottom" | "center";
   isActive: boolean;

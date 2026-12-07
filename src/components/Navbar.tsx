@@ -24,6 +24,7 @@ import { getProductRouteParam } from "../lib/slug";
 import {
   searchProducts,
   searchProductsInList,
+  getSearchCorrection,
   useProducts,
 } from "../lib/publicDataService";
 import { useCartStore } from "../store/cartStore";
@@ -31,10 +32,12 @@ import { useWishlistStore } from "../store/wishlistStore";
 import type { AdminProduct } from "../types/admin";
 
 const navLinks = [
+  { label: "Home", to: "/" as const, hasDropdown: false },
   { label: "Shop", to: "/products" as const, hasDropdown: true },
   { label: "Lab Setups", to: "/labs" as const },
   { label: "Blog", to: "/blog" as const },
   { label: "About", to: "/about" as const },
+  { label: "Tinkro Hub", to: "/tinkro-hub" as const },
   { label: "Contact", to: "/contact" as const },
 ];
 
@@ -49,12 +52,16 @@ function SearchDropdown({
   totalCount,
   onSelectProduct,
   onViewAll,
+  suggestion,
+  onUseSuggestion,
 }: {
   query: string;
   results: AdminProduct[];
   totalCount: number;
   onSelectProduct: (product: AdminProduct) => void;
   onViewAll: () => void;
+  suggestion?: string | null;
+  onUseSuggestion?: (value: string) => void;
 }) {
   function handleSelect(product: AdminProduct) {
     onSelectProduct(product);
@@ -85,6 +92,20 @@ function SearchDropdown({
           <p className="text-xs text-muted-foreground/60 mt-1" style={{ color: "#475569" }}>
             Try a different keyword or browse all products.
           </p>
+          {suggestion && onUseSuggestion ? (
+            <p className="text-sm mt-2" style={{ color: "#0f172a" }}>
+              Did you mean{" "}
+              <button
+                type="button"
+                onClick={() => onUseSuggestion(suggestion)}
+                className="font-semibold underline text-primary"
+                data-ocid="search-did-you-mean"
+              >
+                {suggestion}
+              </button>
+              ?
+            </p>
+          ) : null}
         </div>
       ) : (
         <ul className="py-2 max-h-80 overflow-y-auto">
@@ -205,8 +226,8 @@ function UserDropdown({ onClose }: { onClose: () => void }) {
         data-ocid="user-dropdown"
       >
         <div className="px-4 py-4">
-          <p className="text-sm font-semibold text-foreground">Welcome</p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-sm font-semibold text-white">Welcome</p>
+          <p className="text-xs text-white/60 mt-1">
             Login or create an account to view your dashboard and orders.
           </p>
         </div>
@@ -275,7 +296,7 @@ function UserDropdown({ onClose }: { onClose: () => void }) {
           {initials}
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">{displayName}</p>
+          <p className="text-sm font-semibold text-white">{displayName}</p>
           <p
             className="text-xs font-mono truncate"
             style={{ color: "oklch(0.55 0.08 243)" }}
@@ -300,7 +321,7 @@ function UserDropdown({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => handleNav("/dashboard")}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-colors duration-150 group"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 transition-colors duration-150 group"
           data-ocid="user-dropdown-dashboard"
         >
           <LayoutDashboard
@@ -312,7 +333,7 @@ function UserDropdown({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={() => handleNav("/dashboard")}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-colors duration-150 group"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 transition-colors duration-150 group"
           data-ocid="user-dropdown-orders"
         >
           <ShoppingBag
@@ -338,7 +359,7 @@ function UserDropdown({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={handleSignOut}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors duration-150 group"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/75 hover:text-red-400 hover:bg-red-500/10 transition-colors duration-150 group"
           data-ocid="user-dropdown-signout"
         >
           <LogOut className="w-4 h-4 flex-shrink-0 group-hover:text-red-400 transition-colors" />
@@ -358,7 +379,10 @@ export function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const desktopSearchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchContainerRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuSearchTriggerRef = useRef<HTMLButtonElement>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const location = useRouterState({ select: (s) => s.location });
@@ -370,7 +394,7 @@ export function Navbar() {
     user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase()),
   );
   const navigate = useNavigate();
-  const { products: allProducts } = useProducts();
+  const { products: allProducts } = useProducts(searchOpen);
 
   const [liveSearchResults, setLiveSearchResults] = useState<AdminProduct[]>([]);
 
@@ -432,6 +456,12 @@ export function Navbar() {
     [allSearchResults],
   );
 
+  const searchSuggestion = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 3 || allSearchResults.length > 0) return null;
+    return getSearchCorrection(allProducts, trimmed);
+  }, [allProducts, allSearchResults.length, searchQuery]);
+
   const goToFullSearchResults = useCallback(() => {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
@@ -451,13 +481,15 @@ export function Navbar() {
       setLiveSearchResults([]);
       setMenuOpen(false);
       setUserMenuOpen(false);
-      // Use a real URL navigation for product-to-product searches. TanStack
-      // Router can retain the current detail route during a rapid param-only
-      // transition; a document navigation guarantees the selected product is
-      // loaded on the first click.
-      window.location.assign(`/product/${getProductRouteParam(product)}`);
+      // Client-side navigation (no full reload); the detail route is keyed by
+      // slug so a param-only transition remounts with the new product.
+      void navigate({
+        to: "/product/$slug",
+        params: { slug: getProductRouteParam(product) },
+      });
+      window.scrollTo({ top: 0 });
     },
-    [],
+    [navigate],
   );
 
   const closeSearch = useCallback(() => {
@@ -473,9 +505,14 @@ export function Navbar() {
 
   // Auto-focus input when search opens
   useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    }
+    if (!searchOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      const input = window.matchMedia("(min-width: 640px)").matches
+        ? desktopSearchInputRef.current
+        : mobileSearchInputRef.current;
+      input?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [searchOpen]);
 
   // Close search on outside click
@@ -484,7 +521,16 @@ export function Navbar() {
       const target = e.target as Node;
       const insideDesktopSearch = desktopSearchContainerRef.current?.contains(target);
       const insideMobileSearch = mobileSearchContainerRef.current?.contains(target);
-      if (!insideDesktopSearch && !insideMobileSearch) {
+      const insideMobileSearchTrigger =
+        mobileSearchTriggerRef.current?.contains(target);
+      const insideMobileMenuSearchTrigger =
+        mobileMenuSearchTriggerRef.current?.contains(target);
+      if (
+        !insideDesktopSearch &&
+        !insideMobileSearch &&
+        !insideMobileSearchTrigger &&
+        !insideMobileMenuSearchTrigger
+      ) {
         closeSearch();
       }
     }
@@ -559,11 +605,9 @@ export function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "backdrop-blur-xl border-b border-border shadow-subtle" : "" 
-      }`}
+      className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 backdrop-blur-xl border-b border-white/10 shadow-subtle"
       style={{
-        background: scrolled ? "oklch(0.12 0.04 250 / 0.92)" : "transparent",
+        background: scrolled ? "oklch(0.12 0.04 250 / 0.95)" : "oklch(0.10 0.04 250 / 0.82)",
       }}
       data-ocid="nav"
     >
@@ -597,8 +641,9 @@ export function Navbar() {
               <Link
                 key={link.label}
                 to={link.to}
-                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
-                activeProps={{ className: "text-foreground bg-muted/60" }}
+                activeOptions={{ exact: link.to === "/" }}
+                className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-semibold text-white/90 hover:text-white hover:bg-white/10 transition-smooth"
+                activeProps={{ className: "text-white bg-white/15" }}
               >
                 {link.label}
                 {link.hasDropdown && <ChevronDown className="w-3.5 h-3.5" />}
@@ -608,6 +653,22 @@ export function Navbar() {
 
           {/* Actions */}
           <div className="flex items-center gap-2">
+            {/* Search — Mobile inline trigger */}
+            <button
+              ref={mobileSearchTriggerRef}
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setSearchOpen(true);
+              }}
+              className="sm:hidden p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
+              aria-label="Open search"
+              aria-expanded={searchOpen}
+              data-ocid="nav-search-mobile-button"
+            >
+              <Search className="w-4.5 h-4.5" />
+            </button>
+
             {/* Search — Desktop inline */}
             <div
               ref={desktopSearchContainerRef}
@@ -625,7 +686,7 @@ export function Navbar() {
                     className="relative overflow-visible"
                   >
                     <input
-                      ref={searchInputRef}
+                      ref={desktopSearchInputRef}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -672,6 +733,8 @@ export function Navbar() {
                           totalCount={allSearchResults.length}
                           onSelectProduct={handleSelectProduct}
                           onViewAll={goToFullSearchResults}
+                          suggestion={searchSuggestion}
+                          onUseSuggestion={setSearchQuery}
                         />
                       )}
                     </AnimatePresence>
@@ -681,7 +744,7 @@ export function Navbar() {
                     key="search-icon-btn"
                     type="button"
                     onClick={() => setSearchOpen(true)}
-                    className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+                    className="p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
                     aria-label="Open search"
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
@@ -695,7 +758,7 @@ export function Navbar() {
             {/* Cart icon with live badge */}
             <Link
               to="/checkout"
-              className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+              className="relative p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
               aria-label={`Shopping cart${itemCount > 0 ? `, ${itemCount} items` : ""}`}
               data-ocid="nav-cart"
             >
@@ -721,7 +784,7 @@ export function Navbar() {
             {/* Wishlist icon with live badge */}
             <Link
               to="/wishlist"
-              className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+              className="relative p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
               aria-label={`Wishlist${wishlistCount > 0 ? `, ${wishlistCount} items` : ""}`}
               data-ocid="nav-wishlist"
             >
@@ -749,7 +812,7 @@ export function Navbar() {
               <motion.button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
-                className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+                className="p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
                 aria-label="Account menu"
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
@@ -797,7 +860,7 @@ export function Navbar() {
 
             <button
               type="button"
-              className="lg:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+              className="lg:hidden p-2 rounded-lg text-white bg-white/10 hover:bg-white/20 transition-smooth"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
@@ -828,6 +891,7 @@ export function Navbar() {
                 data-ocid="nav-search-mobile"
               >
                 <input
+                  ref={mobileSearchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -871,6 +935,8 @@ export function Navbar() {
                       totalCount={allSearchResults.length}
                       onSelectProduct={handleSelectProduct}
                       onViewAll={goToFullSearchResults}
+                      suggestion={searchSuggestion}
+                      onUseSuggestion={setSearchQuery}
                     />
                   )}
                 </AnimatePresence>
@@ -895,12 +961,13 @@ export function Navbar() {
           <nav className="flex flex-col gap-1 pt-2 border-t border-border/50">
             {/* Mobile search trigger */}
             <button
+              ref={mobileMenuSearchTriggerRef}
               type="button"
               onClick={() => {
                 setMenuOpen(false);
                 setSearchOpen(true);
               }}
-              className="sm:hidden flex items-center gap-2 text-left px-4 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+              className="sm:hidden flex items-center gap-2 text-left px-4 py-3 rounded-lg text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 transition-smooth"
               data-ocid="nav-search-mobile-trigger"
             >
               <Search className="w-4 h-4" />
@@ -910,9 +977,10 @@ export function Navbar() {
               <Link
                 key={link.label}
                 to={link.to}
+                activeOptions={{ exact: link.to === "/" }}
                 onClick={() => setMenuOpen(false)}
-                className="text-left px-4 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
-                activeProps={{ className: "text-foreground bg-muted/60" }}
+                className="text-left px-4 py-3 rounded-lg text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 transition-smooth"
+                activeProps={{ className: "text-white bg-white/15" }}
               >
                 {link.label}
               </Link>
@@ -922,7 +990,7 @@ export function Navbar() {
               <Link
                 to="/dashboard"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 text-left px-4 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-smooth"
+                className="flex items-center gap-2 text-left px-4 py-3 rounded-lg text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 transition-smooth"
                 data-ocid="nav-mobile-dashboard"
               >
                 <LayoutDashboard className="w-4 h-4" />

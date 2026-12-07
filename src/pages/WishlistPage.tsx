@@ -115,6 +115,7 @@ export function WishlistPage() {
                         name: item.name,
                         image: item.image,
                         price: item.price,
+                        minOrderQty: item.minOrderQty,
                       },
                       1,
                     )

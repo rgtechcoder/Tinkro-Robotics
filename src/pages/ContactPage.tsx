@@ -97,7 +97,7 @@ const socialLinks = [
   {
     icon: SiWhatsapp,
     label: "WhatsApp",
-    href: "Message Tinkro on WhatsApp. https://wa.me/919644525429",
+    href: "https://wa.me/919644525429?text=Hi%20Tinkro%2C%20I%20need%20help",
     hoverColor: "#25D366",
   },
 ];
@@ -351,12 +351,12 @@ export function ContactPage() {
       </section>
 
       {/* Two-column: Form + Sidebar */}
-      <section className="py-20">
+      <section className="py-20 overflow-x-clip">
         <div className="container max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-10 lg:gap-16 items-start">
             {/* Left: Contact Form */}
             <motion.div
-              className="lg:col-span-3"
+              className="lg:col-span-3 min-w-0"
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
@@ -584,7 +584,7 @@ export function ContactPage() {
 
             {/* Right: Contact Details + Social */}
             <motion.div
-              className="lg:col-span-2 space-y-8"
+              className="lg:col-span-2 space-y-8 min-w-0"
               initial={{ opacity: 0, x: 30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.7, delay: 0.2 }}

@@ -66,7 +66,7 @@ const ProductCard = memo(function ProductCard({
       layout={false}
       onMouseEnter={() => onHoverEnter(product.id)}
       onMouseLeave={onHoverLeave}
-      className="group rounded-2xl overflow-hidden transition-all duration-300 flex flex-col relative h-[460px]"
+      className="group rounded-2xl overflow-hidden transition-all duration-300 flex flex-col relative h-auto sm:h-[460px]"
       style={{
         willChange: "transform, opacity",
         background:
@@ -91,7 +91,7 @@ const ProductCard = memo(function ProductCard({
         }}
       />
       <Link to="/product/$slug" params={{ slug: productParam }} className="block">
-        <div className="relative overflow-hidden flex items-center justify-center" style={{ height: "220px", background: "#ffffff", padding: 12, borderRadius: 16 }}>
+        <div className="relative overflow-hidden flex items-center justify-center h-[150px] sm:h-[220px]" style={{ background: "#ffffff", padding: 12, borderRadius: 16 }}>
           <img
             src={productImage}
             alt={`${product.name} from Tinkro`}
@@ -99,7 +99,7 @@ const ProductCard = memo(function ProductCard({
             decoding="async"
             width={240}
             height={200}
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            sizes="(max-width: 640px) 44vw, 160px"
             style={{
               width: "100%",
               height: "100%",
@@ -137,7 +137,7 @@ const ProductCard = memo(function ProductCard({
               </Badge>
             </div>
           )}
-          {discountPct > 0 && (
+          {discountPct > 0 && !/%/.test(product.badge ?? "") && (
             <div className="absolute bottom-3 right-3 z-10">
               <Badge
                 className="border-0 text-xs text-white"
@@ -162,9 +162,10 @@ const ProductCard = memo(function ProductCard({
             name: product.name,
             image: productImage,
             price: product.price,
+            minOrderQty: product.minOrderQty,
           })
         }
-        className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-smooth hover:bg-white hover:text-destructive z-10"
+        className="absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 transition-smooth hover:bg-white hover:text-destructive z-10"
       >
         <Heart
           className={`w-4 h-4 ${
@@ -173,7 +174,7 @@ const ProductCard = memo(function ProductCard({
         />
       </button>
 
-      <div className="p-5 flex flex-col flex-1 min-h-0 gap-2">
+      <div className="p-3 sm:p-5 flex flex-col flex-1 min-h-0 gap-2">
         <Link
           to="/product/$slug"
           params={{ slug: productParam }}
@@ -301,6 +302,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
             product.image ||
             "/assets/images/placeholder.svg",
           price: product.price,
+          minOrderQty: product.minOrderQty,
         },
         1,
       );
@@ -321,6 +323,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
             product.image ||
             "/assets/images/placeholder.svg",
           price: product.price,
+          minOrderQty: product.minOrderQty,
         },
         1,
       );
@@ -333,7 +336,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
   const handleHoverLeave = useCallback(() => setHoveredId(null), []);
 
   return (
-    <section className="py-24 bg-muted/30" id="products">
+    <section className="py-14 sm:py-24 bg-muted/30" id="products">
       <div className="container max-w-7xl mx-auto px-4 sm:px-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -341,7 +344,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           layout={false}
-          className="text-center mb-16 space-y-4"
+          className="text-center mb-8 sm:mb-16 space-y-3 sm:space-y-4"
         >
           <p
             className="font-semibold text-sm tracking-widest uppercase"
@@ -349,7 +352,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
           >
             Products
           </p>
-          <h2 className="font-display font-bold text-4xl lg:text-5xl text-foreground">
+          <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-foreground">
             Featured{" "}
             <span
               style={{
@@ -430,7 +433,7 @@ export const FeaturedProducts = memo(function FeaturedProducts({
         {/* Product grid */}
         {!loading && products.length > 0 && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {products.slice(0, 8).map((product, i) => (
                 <ProductCard
                   key={product.id}

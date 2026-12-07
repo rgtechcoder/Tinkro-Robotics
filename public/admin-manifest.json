@@ -1,0 +1,15 @@
+{
+  "id": "/admin/",
+  "name": "Tinkro Admin",
+  "short_name": "Tinkro Admin",
+  "description": "Manage Tinkro products, orders and admin operations.",
+  "start_url": "/admin/login",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#0a1628",
+  "theme_color": "#2E6DA4",
+  "icons": [
+    { "src": "/icons/admin-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/admin-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

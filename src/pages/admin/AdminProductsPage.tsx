@@ -1,6 +1,11 @@
 
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { storage } from "@/lib/firebase";import { AdminLayout } from "@/components/admin/AdminLayout";
+import { BulkProductImages } from "@/components/admin/BulkProductImages";
+import { getYouTubeWatchUrl } from "@/lib/kitResources";
+import { validateKitManualFile } from "@/lib/kitManualUpload";
+import { exportToExcel } from "@/lib/exportService";
+import { buildProductExportRows, PRODUCT_EXPORT_COLUMNS } from "@/lib/productExport";
 import {
   assertValidAdminUploadFile,
   normalizeUploadFilename,
@@ -45,11 +50,146 @@ import {
   bulkAdjustProductPrices,
 } from "@/lib/adminService";
 
+function ProductPreviewDialog({
+  product,
+  onClose,
+  onEdit,
+}: {
+  product: AdminProduct | null;
+  onClose: () => void;
+  onEdit: (product: AdminProduct) => void;
+}) {
+  const [selectedImage, setSelectedImage] = useState(0);
+  const images = product
+    ? Array.from(new Set([product.image, ...(product.images ?? [])].filter(Boolean)))
+    : [];
+  const activeImage = images[selectedImage] ?? images[0];
+
+  useEffect(() => {
+    setSelectedImage(0);
+  }, [product?.id]);
+
+  return (
+    <Dialog open={!!product} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        className="max-w-4xl max-h-[90vh] overflow-y-auto"
+        style={{
+          background: "linear-gradient(180deg, oklch(0.12 0.04 243) 0%, oklch(0.10 0.03 250) 100%)",
+          border: "1px solid oklch(0.25 0.05 243 / 0.5)",
+          color: "white",
+        }}
+      >
+        {product && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-white">{product.name}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-3">
+                <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/20">
+                  {activeImage ? (
+                    <img
+                      src={activeImage}
+                      alt={product.name}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <Package size={48} className="text-white/30" />
+                  )}
+                </div>
+                {images.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {images.map((image, index) => (
+                      <button
+                        key={image}
+                        type="button"
+                        onClick={() => setSelectedImage(index)}
+                        aria-label={`View product image ${index + 1}`}
+                        aria-pressed={selectedImage === index}
+                        className={`h-16 w-16 overflow-hidden rounded-lg border ${
+                          selectedImage === index
+                            ? "border-orange-400"
+                            : "border-white/10"
+                        }`}
+                      >
+                        <img
+                          src={image}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-lg bg-white/5 p-3">
+                    <p className="text-xs text-white/45">Price</p>
+                    <p className="mt-1 font-semibold">₹{product.price.toLocaleString("en-IN")}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-3">
+                    <p className="text-xs text-white/45">SKU</p>
+                    <p className="mt-1 font-mono">{product.sku || "—"}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-3">
+                    <p className="text-xs text-white/45">Stock</p>
+                    <p className="mt-1">{product.stock}</p>
+                  </div>
+                  <div className="rounded-lg bg-white/5 p-3">
+                    <p className="text-xs text-white/45">Minimum order quantity</p>
+                    <p className="mt-1">{product.minOrderQty ?? 1}</p>
+                  </div>
+                </div>
+                {product.description && (
+                  <div>
+                    <h3 className="mb-1 text-sm font-semibold">Description</h3>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/65">
+                      {product.description}
+                    </p>
+                  </div>
+                )}
+                {product.overview && (
+                  <div>
+                    <h3 className="mb-1 text-sm font-semibold">Overview</h3>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/65">
+                      {product.overview}
+                    </p>
+                  </div>
+                )}
+                {product.features && product.features.length > 0 && (
+                  <div>
+                    <h3 className="mb-1 text-sm font-semibold">Features</h3>
+                    <ul className="list-inside list-disc space-y-1 text-sm text-white/65">
+                      {product.features.filter(Boolean).map((feature) => (
+                        <li key={feature}>{feature}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onEdit(product)}
+                  className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-400"
+                >
+                  Edit Product
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // Helper components for array fields (ensure always present)
 
 //import { storage } from "@/lib/firebase";
 import type { AdminCategory, AdminProduct } from "@/types/admin";
 import {
+  Download,
+  Eye,
   ImagePlus,
   Layers,
   Loader2,
@@ -61,6 +201,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -89,6 +230,7 @@ interface ProductFormValues {
   price: number;
   originalPrice: number;
   stock: number;
+  minOrderQty: number;
   discount: number;
   rating?: number;
   reviews?: number;
@@ -685,6 +827,8 @@ function ProductFormModal({
   const [saving, setSaving] = useState(false);
   const [imageUploads, setImageUploads] = useState<ImageUpload[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [manualFile, setManualFile] = useState<File | null>(null);
+  const [manualUrl, setManualUrl] = useState("");
 
   const {
     register,
@@ -716,6 +860,7 @@ function ProductFormModal({
       price: 0,
       originalPrice: 0,
       stock: 0,
+      minOrderQty: 1,
       discount: 0,
       rating: 0,
       reviews: 0,
@@ -749,6 +894,10 @@ function ProductFormModal({
   const reviewsArray = watch("reviewsArray");
 
   useEffect(() => {
+    if (open) {
+      setManualFile(null);
+      setManualUrl(editProduct?.manualUrl ?? "");
+    }
     if (open && editProduct) {
       reset({
         name: editProduct.name,
@@ -772,6 +921,7 @@ function ProductFormModal({
         price: editProduct.price,
         originalPrice: editProduct.originalPrice ?? 0,
         stock: editProduct.stock,
+        minOrderQty: editProduct.minOrderQty ?? 1,
         discount: editProduct.discount ?? 0,
         rating: editProduct.rating ?? 0,
         reviews: editProduct.reviews ?? 0,
@@ -845,6 +995,7 @@ async function uploadPendingImages(
   uploads: ImageUpload[],
 ): Promise<string[]> {
   const results: string[] = [];
+  const { optimizeImageForUpload } = await import("@/lib/imageOptimization");
 
   for (const img of uploads) {
     // already uploaded (edit case)
@@ -861,7 +1012,10 @@ async function uploadPendingImages(
       `products/${productId}/${Date.now()}_${safeName}`
     );
 
-    await uploadBytes(storageRef, img.file);
+    const optimizedFile = await optimizeImageForUpload(img.file, 1200);
+    await uploadBytes(storageRef, optimizedFile, {
+      contentType: optimizedFile.type,
+    });
 
     const downloadURL = await getDownloadURL(storageRef);
 
@@ -876,6 +1030,18 @@ async function uploadPendingImages(
     try {
       const productId = editProduct?.id ?? crypto.randomUUID();
       const imageUrls = await uploadPendingImages(productId, imageUploads);
+      let savedManualUrl = manualUrl;
+      if (manualFile) {
+        const validation = validateKitManualFile(manualFile);
+        if (!validation.ok) throw new Error(validation.message);
+        const safeName = normalizeUploadFilename(manualFile.name);
+        const manualRef = ref(storage, `media/kit-manuals/${crypto.randomUUID()}_${safeName}`);
+        await uploadBytes(manualRef, manualFile, {
+          contentType: "application/pdf",
+          contentDisposition: `attachment; filename="${safeName}"`,
+        });
+        savedManualUrl = await getDownloadURL(manualRef);
+      }
       const tags = values.tagsRaw
         ? parseCommaList(values.tagsRaw)
         : [];
@@ -914,6 +1080,7 @@ async function uploadPendingImages(
         category: primaryCategoryName,
         categoryIds: uniqueSelectedCategoryIds,
         stock: Number(values.stock),
+        minOrderQty: Math.max(1, Math.ceil(Number(values.minOrderQty) || 1)),
         discount: Number(values.discount),
         tags,
         isActive: values.isActive,
@@ -934,6 +1101,7 @@ async function uploadPendingImages(
         useCases: values.useCases,
         reviewsArray: values.reviewsArray,
         demoVideoUrl: values.demoVideoUrl,
+        manualUrl: savedManualUrl,
         order: Number(values.order) || 0,
         isBestSeller: !!values.isBestSeller,
       };
@@ -949,7 +1117,7 @@ async function uploadPendingImages(
       }
       onClose();
     } catch (err) {
-      toast.error("Failed to save product. Please try again.");
+      toast.error(err instanceof Error ? `Failed to save product: ${err.message}` : "Failed to save product. Please try again.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -1083,10 +1251,6 @@ async function uploadPendingImages(
                 <Input {...register("brand")} placeholder="Tinkro" className="h-10 text-sm" style={{ background: "oklch(0.15 0.03 243 / 0.7)", border: "1px solid oklch(0.28 0.05 243 / 0.6)", color: "white" }} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-white/60 uppercase tracking-widest">SKU</Label>
-                <Input {...register("sku", { required: "Required" })} placeholder="ARD-STR-001" className="h-10 text-sm" style={{ background: "oklch(0.15 0.03 243 / 0.7)", border: "1px solid oklch(0.28 0.05 243 / 0.6)", color: "white" }} />
-              </div>
-              <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-white/60 uppercase tracking-widest">GTIN</Label>
                 <Input {...register("gtin")} placeholder="Global Trade Item Number" className="h-10 text-sm" style={{ background: "oklch(0.15 0.03 243 / 0.7)", border: "1px solid oklch(0.28 0.05 243 / 0.6)", color: "white" }} />
               </div>
@@ -1166,11 +1330,17 @@ async function uploadPendingImages(
 
           {/* Demo Video Link */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-white/60 uppercase tracking-widest">
+            <Label htmlFor="product-demo-video" className="text-xs font-semibold text-white/60 uppercase tracking-widest">
               Demo Video Link (YouTube)
             </Label>
             <Input
-              {...register("demoVideoUrl")}
+              id="product-demo-video"
+              {...register("demoVideoUrl", {
+                validate: (value) =>
+                  !value.trim() || Boolean(getYouTubeWatchUrl(value)) ||
+                  value === editProduct?.demoVideoUrl ||
+                  "Enter a valid YouTube video link.",
+              })}
               placeholder="https://youtube.com/..."
               className="h-10 text-sm"
               style={{
@@ -1179,6 +1349,62 @@ async function uploadPendingImages(
                 color: "white",
               }}
             />
+            {errors.demoVideoUrl && (
+              <p className="text-xs text-red-400">{errors.demoVideoUrl.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="product-manual" className="text-xs font-semibold text-white/60 uppercase tracking-widest">
+              Kit Manual (PDF)
+            </Label>
+            <Input
+              id="product-manual"
+              type="file"
+              accept="application/pdf,.pdf"
+              className="text-sm text-white"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const validation = validateKitManualFile(file);
+                if (!validation.ok) {
+                  toast.error(validation.message);
+                  event.target.value = "";
+                  return;
+                }
+                setManualFile(file);
+                event.target.value = "";
+              }}
+            />
+            <p className="text-xs text-white/60">
+              Public PDF, up to 15 MB. Uploading another file replaces the product link when saved.
+            </p>
+            {manualFile ? (
+              <p className="text-xs text-white">Selected: {manualFile.name}</p>
+            ) : manualUrl ? (
+              <p className="text-xs text-white">A manual is already attached.</p>
+            ) : null}
+            {manualFile && (
+              <button
+                type="button"
+                className="text-xs text-white/70 underline"
+                onClick={() => setManualFile(null)}
+              >
+                Cancel selected file
+              </button>
+            )}
+            {manualUrl && (
+              <button
+                type="button"
+                className="ml-3 text-xs text-red-300 underline"
+                onClick={() => {
+                  setManualFile(null);
+                  setManualUrl("");
+                }}
+              >
+                Remove manual
+              </button>
+            )}
           </div>
 
           {/* Price + Original Price */}
@@ -1270,7 +1496,7 @@ async function uploadPendingImages(
           </div>
 
           {/* Stock + Discount + Rating */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-white/60 uppercase tracking-widest">
                 Stock *
@@ -1291,6 +1517,34 @@ async function uploadPendingImages(
               {errors.stock && (
                 <p className="text-[11px] text-red-400">
                   {errors.stock.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-white/60 uppercase tracking-widest">
+                Minimum Order Qty
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                {...register("minOrderQty", {
+                  required: "Required",
+                  min: 1,
+                  setValueAs: (value) => (value === "" ? 1 : Number(value)),
+                })}
+                placeholder="1"
+                data-ocid="product-form-min-order-qty"
+                className="h-10 text-sm"
+                style={{
+                  background: "oklch(0.15 0.03 243 / 0.7)",
+                  border: "1px solid oklch(0.28 0.05 243 / 0.6)",
+                  color: "white",
+                }}
+              />
+              {errors.minOrderQty && (
+                <p className="text-[11px] text-red-400">
+                  Enter at least 1.
                 </p>
               )}
             </div>
@@ -1510,6 +1764,7 @@ export default function AdminProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminProduct | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<AdminProduct | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -1520,6 +1775,14 @@ export default function AdminProductsPage() {
   const [bulkApplying, setBulkApplying] = useState(false);
   const [fixModalOpen, setFixModalOpen] = useState(false);
   const [fixCandidates, setFixCandidates] = useState<AdminProduct[]>([]);
+  const [stickyScrollWidth, setStickyScrollWidth] = useState(0);
+  const [stickyScrollViewportWidth, setStickyScrollViewportWidth] = useState(0);
+  const [stickyScrollLeft, setStickyScrollLeft] = useState(0);
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
+  const [isProductsTableVisible, setIsProductsTableVisible] = useState(false);
+  const productsTableCardRef = useRef<HTMLDivElement>(null);
+  const productsTableScrollRef = useRef<HTMLDivElement>(null);
+  const stickyTableScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const unsub = subscribeToProducts((data) => {
@@ -1548,6 +1811,69 @@ export default function AdminProductsPage() {
           : [];
     return ids.includes(categoryFilter);
   });
+
+  useEffect(() => {
+    const tableScroll = productsTableScrollRef.current;
+    const stickyScroll = stickyTableScrollRef.current;
+    const tableCard = productsTableCardRef.current;
+    if (!tableScroll || !tableCard) return;
+
+    const updateScrollMetrics = () => {
+      setStickyScrollWidth(tableScroll.scrollWidth);
+      setStickyScrollViewportWidth(tableScroll.clientWidth);
+      setStickyScrollLeft(tableScroll.getBoundingClientRect().left);
+      setHasHorizontalOverflow(
+        tableScroll.scrollWidth > tableScroll.clientWidth + 1,
+      );
+    };
+    const syncToStickyBar = () => {
+      if (stickyScroll && stickyScroll.scrollLeft !== tableScroll.scrollLeft) {
+        stickyScroll.scrollLeft = tableScroll.scrollLeft;
+      }
+    };
+    const syncToTable = () => {
+      if (stickyScroll && tableScroll.scrollLeft !== stickyScroll.scrollLeft) {
+        tableScroll.scrollLeft = stickyScroll.scrollLeft;
+      }
+    };
+
+    updateScrollMetrics();
+    tableScroll.addEventListener("scroll", syncToStickyBar, { passive: true });
+    stickyScroll?.addEventListener("scroll", syncToTable, { passive: true });
+    window.addEventListener("resize", updateScrollMetrics);
+
+    const resizeObserver = new ResizeObserver(updateScrollMetrics);
+    resizeObserver.observe(tableScroll);
+    if (tableScroll.firstElementChild) {
+      resizeObserver.observe(tableScroll.firstElementChild);
+    }
+
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => setIsProductsTableVisible(entry.isIntersecting),
+      { rootMargin: "0px" },
+    );
+    intersectionObserver.observe(tableCard);
+
+    return () => {
+      tableScroll.removeEventListener("scroll", syncToStickyBar);
+      stickyScroll?.removeEventListener("scroll", syncToTable);
+      window.removeEventListener("resize", updateScrollMetrics);
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+    };
+  }, [filtered.length, loading]);
+
+  useEffect(() => {
+    if (!isProductsTableVisible) return;
+    const frame = window.requestAnimationFrame(() => {
+      const tableScroll = productsTableScrollRef.current;
+      const stickyScroll = stickyTableScrollRef.current;
+      if (tableScroll && stickyScroll) {
+        stickyScroll.scrollLeft = tableScroll.scrollLeft;
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isProductsTableVisible]);
 
   function openAdd() {
     setEditTarget(null);
@@ -1582,6 +1908,29 @@ export default function AdminProductsPage() {
 
       return Array.from(new Set([...current, ...visibleIds]));
     });
+  }
+
+  function handleExportProducts(exportSelected: boolean) {
+    const selectedIds = new Set(selectedProductIds);
+    const exportProducts = exportSelected
+      ? products.filter((product) => selectedIds.has(product.id))
+      : products;
+    if (exportProducts.length === 0) {
+      toast.error("No products available to export.");
+      return;
+    }
+
+    try {
+      exportToExcel(
+        buildProductExportRows(exportProducts, categories),
+        PRODUCT_EXPORT_COLUMNS,
+        `tinkro-products-${exportSelected ? "selected" : "all"}-${new Date().toISOString().slice(0, 10)}`,
+      );
+      toast.success(`Downloaded ${exportProducts.length} product${exportProducts.length === 1 ? "" : "s"}`);
+    } catch (error) {
+      console.error("Failed to export products", error);
+      toast.error("Failed to export products. Please try again.");
+    }
   }
 
   async function handleDelete() {
@@ -1664,6 +2013,7 @@ export default function AdminProductsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <BulkProductImages products={products} />
             {selectedProductIds.length > 0 && (
               <div
                 className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2"
@@ -1681,6 +2031,15 @@ export default function AdminProductsPage() {
                 >
                   {selectedProductIds.length} selected
                 </span>
+                <button
+                  type="button"
+                  onClick={() => handleExportProducts(true)}
+                  data-ocid="export-selected-products"
+                  className="flex items-center gap-2 rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-1.5 text-sm font-semibold text-teal-300 transition-all duration-200 hover:bg-teal-500/20"
+                >
+                  <Download size={14} />
+                  Export Selected Excel
+                </button>
                 <button
                   type="button"
                   onClick={() => setBulkDeleteOpen(true)}
@@ -1707,6 +2066,16 @@ export default function AdminProductsPage() {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => handleExportProducts(false)}
+              disabled={loading || products.length === 0}
+              data-ocid="export-all-products"
+              className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download size={16} />
+              Export All Excel
+            </button>
             <button
               type="button"
               onClick={openAdd}
@@ -1825,6 +2194,7 @@ export default function AdminProductsPage() {
 
         {/* Table card */}
         <div
+          ref={productsTableCardRef}
           className="rounded-2xl overflow-hidden"
           style={{
             background: "oklch(0.12 0.04 243 / 0.6)",
@@ -1832,8 +2202,8 @@ export default function AdminProductsPage() {
             border: "1px solid oklch(0.22 0.05 243 / 0.4)",
           }}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div ref={productsTableScrollRef} className="overflow-x-auto">
+            <table className="w-full text-xs">
               <thead>
                 <tr
                   style={{
@@ -1841,7 +2211,7 @@ export default function AdminProductsPage() {
                   }}
                 >
                   <th
-                    className="px-4 py-3 text-left"
+                    className="px-4 py-2 text-left"
                     style={{ color: "oklch(0.48 0.05 243)" }}
                   >
                     <div className="flex items-center gap-2">
@@ -1857,7 +2227,7 @@ export default function AdminProductsPage() {
                         className="border-white/30 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
                       />
                       <span className="text-[11px] font-semibold uppercase tracking-widest">
-                        Select
+                        Select visible
                       </span>
                     </div>
                   </th>
@@ -1875,8 +2245,18 @@ export default function AdminProductsPage() {
                   ].map((h) => (
                     <th
                       key={h}
-                      className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest"
-                      style={{ color: "oklch(0.48 0.05 243)" }}
+                      className={`px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest ${
+                        h === "Actions" ? "sticky right-0 z-20 min-w-[150px]" : ""
+                      }`}
+                      style={{
+                        color: "oklch(0.48 0.05 243)",
+                        ...(h === "Actions"
+                          ? {
+                              background: "oklch(0.12 0.04 243)",
+                              boxShadow: "-10px 0 16px -12px oklch(0.02 0.02 243 / 0.9)",
+                            }
+                          : {}),
+                      }}
                     >
                       {h}
                     </th>
@@ -1929,7 +2309,7 @@ export default function AdminProductsPage() {
                           }}
                           data-ocid={`product-row-${product.id}`}
                         >
-                          <td className="px-4 py-3 w-14">
+                          <td className="px-4 py-2 w-14">
                             <Checkbox
                               checked={isSelected}
                               onCheckedChange={() => toggleProductSelection(product.id)}
@@ -1937,12 +2317,14 @@ export default function AdminProductsPage() {
                               className="border-white/30 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
                             />
                           </td>
-                          <td className="px-4 py-3">
-                            <div
-                              className="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center shrink-0"
-                              style={{
-                                background: "oklch(0.18 0.04 243 / 0.6)",
-                              }}
+                          <td className="px-4 py-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewTarget(product)}
+                              aria-label={`Preview ${product.name}`}
+                              data-ocid={`product-preview-${product.id}`}
+                              className="group/image relative block w-8 h-8 rounded-lg overflow-hidden shrink-0"
+                              style={{ background: "oklch(0.18 0.04 243 / 0.6)" }}
                             >
                               {product.image ? (
                                 <img
@@ -1951,19 +2333,24 @@ export default function AdminProductsPage() {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <Package
-                                  size={16}
-                                  style={{ color: "oklch(0.45 0.06 243)" }}
-                                />
+                                <Package size={14} className="mx-auto mt-2.5 text-white/40" />
                               )}
-                            </div>
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover/image:opacity-100 group-focus-visible/image:opacity-100">
+                                <Eye size={14} className="text-white" />
+                              </span>
+                            </button>
                           </td>
-                          <td className="px-4 py-3 max-w-[160px]">
-                            <p className="font-medium text-white truncate">
+                          <td className="px-4 py-2 max-w-[160px]">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewTarget(product)}
+                              className="block max-w-full truncate text-left font-medium text-white hover:text-orange-300 hover:underline"
+                              aria-label={`View details for ${product.name}`}
+                            >
                               {product.name}
-                            </p>
+                            </button>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             <span
                               className="text-xs font-mono"
                               style={{ color: "oklch(0.65 0.08 195)" }}
@@ -1971,7 +2358,7 @@ export default function AdminProductsPage() {
                               {product.sku || "—"}
                             </span>
                           </td>
-                          <td className="px-4 py-3 max-w-[160px]">
+                          <td className="px-4 py-2 max-w-[160px]">
                             {productCats.length > 0 ? (
                               <div className="flex flex-wrap gap-1">
                                 {productCats.slice(0, 2).map((cat) => (
@@ -2002,7 +2389,7 @@ export default function AdminProductsPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             <span className="font-semibold text-white">
                               ₹{product.price.toLocaleString()}
                             </span>
@@ -2015,7 +2402,7 @@ export default function AdminProductsPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             <span
                               className="text-xs font-semibold"
                               style={{
@@ -2030,7 +2417,7 @@ export default function AdminProductsPage() {
                               {product.stock}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             <input
                               type="number"
                               value={product.order ?? 0}
@@ -2049,7 +2436,7 @@ export default function AdminProductsPage() {
                               className="w-20 h-8 rounded-lg text-sm px-2"
                             />
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             <Switch
                               id={`best-${product.id}`}
                               checked={!!product.isBestSeller}
@@ -2066,7 +2453,7 @@ export default function AdminProductsPage() {
                               }}
                             />
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-2">
                             {product.isActive ? (
                               <Badge
                                 data-ocid={`product-status-active-${product.id}`}
@@ -2095,24 +2482,29 @@ export default function AdminProductsPage() {
                               </Badge>
                             )}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5">
+                          <td
+                            className="sticky right-0 z-10 px-3 py-2"
+                            style={{
+                              background: "oklch(0.12 0.04 243)",
+                              boxShadow: "-10px 0 16px -12px oklch(0.02 0.02 243 / 0.9)",
+                            }}
+                          >
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => openEdit(product)}
                                 data-ocid={`product-edit-${product.id}`}
-                                className="p-2 rounded-lg transition-all duration-150 hover:bg-blue-500/15 hover:text-blue-400"
-                                style={{ color: "oklch(0.55 0.06 243)" }}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-400/10 px-2.5 py-2 text-xs font-semibold text-sky-200 transition-all duration-150 hover:border-sky-300/50 hover:bg-sky-400/20 hover:text-white"
                                 aria-label={`Edit ${product.name}`}
                               >
                                 <Pencil size={14} />
+                                <span>Edit</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(product)}
                                 data-ocid={`product-delete-${product.id}`}
-                                className="p-2 rounded-lg transition-all duration-150 hover:bg-red-500/15 hover:text-red-400"
-                                style={{ color: "oklch(0.55 0.06 243)" }}
+                                className="rounded-lg border border-red-400/15 p-2 text-red-300/70 transition-all duration-150 hover:border-red-400/40 hover:bg-red-500/15 hover:text-red-200"
                                 aria-label={`Delete ${product.name}`}
                               >
                                 <Trash2 size={14} />
@@ -2180,6 +2572,30 @@ export default function AdminProductsPage() {
           )}
         </div>
       </motion.div>
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={stickyTableScrollRef}
+            role="region"
+            aria-label="Horizontal product table scrollbar"
+            aria-hidden={!isProductsTableVisible || !hasHorizontalOverflow}
+            className={`admin-products-sticky-scrollbar fixed z-[60] h-3 overflow-x-scroll overflow-y-hidden rounded-full border border-white/10 bg-slate-950/90 shadow-[0_4px_18px_rgba(0,0,0,0.4)] backdrop-blur-md ${
+              isProductsTableVisible && hasHorizontalOverflow ? "" : "hidden"
+            }`}
+            style={{
+              left: stickyScrollLeft,
+              width: stickyScrollViewportWidth,
+              bottom: 10,
+              scrollbarWidth: "thin",
+              scrollbarColor: "#fb923c rgba(15,23,42,0.95)",
+            }}
+            data-ocid="products-sticky-horizontal-scroll"
+          >
+            <div style={{ width: stickyScrollWidth, height: 1 }} />
+          </div>,
+          document.body,
+        )}
 
       <Dialog open={fixModalOpen} onOpenChange={(v) => !v && setFixModalOpen(false)}>
         <DialogContent className="max-w-2xl">
@@ -2308,6 +2724,15 @@ export default function AdminProductsPage() {
         onClose={closeModal}
         editProduct={editTarget}
         categories={categories}
+      />
+
+      <ProductPreviewDialog
+        product={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        onEdit={(product) => {
+          setPreviewTarget(null);
+          openEdit(product);
+        }}
       />
 
       <AlertDialog

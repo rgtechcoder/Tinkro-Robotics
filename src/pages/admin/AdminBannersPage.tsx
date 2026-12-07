@@ -1,4 +1,5 @@
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { BannerProductPicker } from "@/components/admin/BannerProductPicker";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,11 +31,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   addBanner,
   deleteBanner,
+  removeBannerMedia,
   subscribeToBanners,
   updateBanner,
-  uploadBannerImage,
+  uploadBannerMedia,
 } from "@/lib/adminService";
 import { validateAdminUploadFile } from "@/lib/adminUploadValidation";
+import { useProducts } from "@/lib/publicDataService";
 import type { AdminBanner } from "@/types/admin";
 import {
   AlertCircle,
@@ -57,15 +60,23 @@ import { toast } from "sonner";
 interface BannerFormValues {
   title: string;
   description: string;
+  order: number;
   type: "banner" | "popup";
   position: "top" | "center" | "bottom";
   ctaText: string;
   ctaLink: string;
+  productId: string;
   isActive: boolean;
 }
 
 interface FormErrors {
   title?: string;
+}
+
+interface SelectedBannerMedia {
+  file: File;
+  previewUrl: string;
+  type: "image" | "video";
 }
 
 type StatusType = "active" | "inactive";
@@ -74,6 +85,15 @@ type FilterType = "all" | "banner" | "popup";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const SKELETON_KEYS = ["sk-a", "sk-b", "sk-c", "sk-d", "sk-e", "sk-f"];
+const MAX_BANNER_IMAGES = 5;
+
+function getTitleFromFilename(filename: string): string {
+  return filename
+    .replace(/\.[^.]+$/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function getBannerStatus(banner: AdminBanner): StatusType {
   if (!banner.isActive) return "inactive";
@@ -114,10 +134,12 @@ const TYPE_CONFIG: Record<
 const EMPTY_FORM: BannerFormValues = {
   title: "",
   description: "",
+  order: 1,
   type: "banner",
   position: "center",
   ctaText: "",
   ctaLink: "",
+  productId: "",
   isActive: true,
 };
 
@@ -172,6 +194,7 @@ function SkeletonCard() {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function AdminBannersPage() {
+  const { products, loading: productsLoading, error: productsError } = useProducts();
   const [banners, setBanners] = useState<AdminBanner[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterType>("all");
@@ -182,8 +205,10 @@ export default function AdminBannersPage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
 
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string>("");
+  const [selectedMedia, setSelectedMedia] = useState<SelectedBannerMedia[]>([]);
+  const [mediaPreview, setMediaPreview] = useState<string>("");
+  const [previewIsVideo, setPreviewIsVideo] = useState(false);
+  const [removeMedia, setRemoveMedia] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -198,6 +223,15 @@ export default function AdminBannersPage() {
     return unsub;
   }, []);
 
+  useEffect(
+    () => () => {
+      for (const { previewUrl } of selectedMedia) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    },
+    [selectedMedia],
+  );
+
   const filtered = banners.filter((b) =>
     filter === "all" ? true : b.type === filter,
   );
@@ -206,6 +240,8 @@ export default function AdminBannersPage() {
     total: banners.length,
     active: banners.filter((b) => getBannerStatus(b) === "active").length,
   };
+  const isBulkSelection =
+    !editingBanner && form.type === "banner" && selectedMedia.length > 1;
 
   // ─── Form helpers ────────────────────────────────────────────────────────
 
@@ -213,8 +249,10 @@ export default function AdminBannersPage() {
     setEditingBanner(null);
     setForm(EMPTY_FORM);
     setErrors({});
-    setImageFile(null);
-    setImagePreview("");
+    setSelectedMedia([]);
+    setMediaPreview("");
+    setPreviewIsVideo(false);
+    setRemoveMedia(false);
     setDialogOpen(true);
   }
 
@@ -223,36 +261,63 @@ export default function AdminBannersPage() {
     setForm({
       title: banner.title,
       description: banner.description ?? "",
+      order: banner.order && banner.order > 0 ? banner.order : 1,
       type: banner.type,
       position: banner.position ?? "center",
       ctaText: banner.ctaText ?? "",
       ctaLink: banner.ctaLink ?? "",
+      productId: banner.productId ?? "",
       isActive: banner.isActive,
     });
     setErrors({});
-    setImageFile(null);
-    setImagePreview(banner.imageUrl ?? "");
+    setSelectedMedia([]);
+    setMediaPreview(banner.videoUrl ?? banner.imageUrl ?? "");
+    setPreviewIsVideo(Boolean(banner.videoUrl));
+    setRemoveMedia(false);
     setDialogOpen(true);
   }
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
 
-    const validation = validateAdminUploadFile(file, "image");
-    if (!validation.ok) {
-      toast.error(validation.message);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
+    const selectionLimit = editingBanner ? 1 : MAX_BANNER_IMAGES;
+    const limitedFiles = files.slice(0, selectionLimit);
+    const validFiles: File[] = [];
+    const invalidFiles: string[] = [];
+
+    for (const file of limitedFiles) {
+      const type = file.type.toLowerCase().startsWith("video/") ? "video" : "image";
+      const validation = validateAdminUploadFile(file, type);
+      if (validation.ok) validFiles.push(file);
+      else invalidFiles.push(`${file.name}: ${validation.message}`);
     }
 
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    if (files.length > selectionLimit) {
+      toast.error(`You can select up to ${selectionLimit} image${selectionLimit === 1 ? "" : "s"} at once.`);
+    }
+    if (invalidFiles.length > 0) {
+      toast.error(invalidFiles.join(" "));
+    }
+
+    setSelectedMedia(
+      validFiles.map((file) => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        type: file.type.toLowerCase().startsWith("video/") ? "video" : "image",
+      })),
+    );
+    setRemoveMedia(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function validate(): boolean {
     const errs: FormErrors = {};
-    if (!form.title.trim()) errs.title = "Title is required";
+    const canUseFilenameTitles =
+      !editingBanner && form.type === "banner" && selectedMedia.length > 1;
+    if (!form.title.trim() && !canUseFilenameTitles) {
+      errs.title = "Title is required";
+    }
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       toast.error("Please add a title before saving.");
@@ -260,35 +325,133 @@ export default function AdminBannersPage() {
     return Object.keys(errs).length === 0;
   }
 
+  async function makeRoomInSlider(
+    requestedOrder: number,
+    count: number,
+    excludeId?: string,
+  ): Promise<number> {
+    const remainingBanners = banners
+      .filter(
+        (banner) =>
+          banner.type === "banner" &&
+          banner.id !== excludeId,
+      )
+      .sort((a, b) => {
+        const aOrder = a.order && a.order > 0 ? a.order : Number.MAX_SAFE_INTEGER;
+        const bOrder = b.order && b.order > 0 ? b.order : Number.MAX_SAFE_INTEGER;
+        return aOrder - bOrder;
+      });
+    const insertionIndex = Math.max(
+      0,
+      Math.min(Math.trunc(requestedOrder) - 1, remainingBanners.length),
+    );
+
+    await Promise.all(
+      remainingBanners.map((banner, index) =>
+        updateBanner(banner.id, {
+          order: index < insertionIndex ? index + 1 : index + count + 1,
+        }),
+      ),
+    );
+    return insertionIndex + 1;
+  }
+
   async function handleSave() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const payload: Omit<AdminBanner, "id" | "createdAt"> = {
-        title: form.title.trim(),
+      const commonPayload = {
         description: form.description.trim() || undefined,
+        order: form.order,
         type: form.type,
         position: form.type === "popup" ? form.position : undefined,
         ctaText: form.ctaText.trim() || undefined,
         ctaLink: form.ctaLink.trim() || undefined,
+        productId: isBulkSelection ? "" : form.productId,
         isActive: form.isActive,
-        imageUrl: editingBanner?.imageUrl ?? undefined,
       };
 
+      if (!editingBanner && form.type === "banner" && selectedMedia.length > 1) {
+        setUploadingImage(true);
+        const firstOrder = await makeRoomInSlider(
+          form.order,
+          selectedMedia.length,
+        );
+        let createdCount = 0;
+        const failedFiles: string[] = [];
+
+        for (const [index, selection] of selectedMedia.entries()) {
+          let bannerId = "";
+          try {
+            const filenameTitle = getTitleFromFilename(selection.file.name);
+            const title = form.title.trim()
+              ? `${form.title.trim()} ${index + 1}`
+              : filenameTitle || `Kit ${index + 1}`;
+            bannerId = await addBanner({
+              ...commonPayload,
+              title,
+              order: firstOrder + index,
+            });
+            const media = await uploadBannerMedia(selection.file, bannerId);
+            if (media.type === "video") {
+              await updateBanner(bannerId, { videoUrl: media.url });
+            } else {
+              await updateBanner(bannerId, { imageUrl: media.url });
+            }
+            createdCount += 1;
+          } catch (err) {
+            if (bannerId) await deleteBanner(bannerId).catch(() => undefined);
+            failedFiles.push(selection.file.name);
+            console.error(err);
+          }
+        }
+
+        if (createdCount === 0) {
+          throw new Error("No banner images could be uploaded.");
+        }
+
+        toast.success(`${createdCount} kit slide${createdCount === 1 ? "" : "s"} added successfully.`);
+        if (failedFiles.length > 0) {
+          toast.error(`Could not add: ${failedFiles.join(", ")}`);
+        }
+        setSelectedMedia([]);
+        setDialogOpen(false);
+        return;
+      }
+
+      const payload: Omit<AdminBanner, "id" | "createdAt"> = {
+        ...commonPayload,
+        title: form.title.trim(),
+      };
       let bannerId = editingBanner?.id ?? "";
 
       if (!editingBanner) {
-        bannerId = await addBanner(payload);
+        const order =
+          form.type === "banner"
+            ? await makeRoomInSlider(form.order, 1)
+            : form.order;
+        bannerId = await addBanner({ ...payload, order });
       } else {
-        await updateBanner(editingBanner.id, payload);
+        const order =
+          form.type === "banner"
+            ? await makeRoomInSlider(form.order, 1, editingBanner.id)
+            : form.order;
+        await updateBanner(editingBanner.id, { ...payload, order });
       }
 
       // Upload image if selected
-      if (imageFile) {
+      if (selectedMedia[0]) {
         setUploadingImage(true);
-        const url = await uploadBannerImage(imageFile, bannerId);
-        await updateBanner(bannerId, { imageUrl: url });
+        const media = await uploadBannerMedia(selectedMedia[0].file, bannerId);
+        if (editingBanner) await removeBannerMedia(bannerId);
+        if (media.type === "video") {
+          await updateBanner(bannerId, { videoUrl: media.url });
+        } else {
+          await updateBanner(bannerId, { imageUrl: media.url });
+        }
         setUploadingImage(false);
+      } else if (removeMedia && editingBanner) {
+        await removeBannerMedia(bannerId);
       }
 
       toast.success(
@@ -296,6 +459,7 @@ export default function AdminBannersPage() {
           ? "Banner updated successfully"
           : "Banner created successfully",
       );
+      setSelectedMedia([]);
       setDialogOpen(false);
     } catch (err) {
       toast.error("Failed to save banner. Please try again.");
@@ -446,11 +610,21 @@ export default function AdminBannersPage() {
                           : "aspect-[16/5]"
                       }`}
                     >
-                      {banner.imageUrl ? (
+                      {banner.videoUrl ? (
+                        <video
+                          src={banner.videoUrl}
+                          aria-label={banner.title}
+                          muted
+                          loop
+                          playsInline
+                          controls
+                          className="h-full w-full object-contain"
+                        />
+                      ) : banner.imageUrl ? (
                         <img
                           src={banner.imageUrl}
                           alt={banner.title}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
@@ -562,17 +736,22 @@ export default function AdminBannersPage() {
             {/* Title */}
             <div className="space-y-1.5">
               <Label htmlFor="banner-title">
-                Title <span className="text-destructive">*</span>
+                Title {!isBulkSelection && <span className="text-destructive">*</span>}
               </Label>
               <Input
                 id="banner-title"
                 data-ocid="banner-form-title"
-                placeholder="Summer Sale Banner"
+                placeholder={isBulkSelection ? "Optional shared title prefix" : "Summer Sale Banner"}
                 value={form.title}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, title: e.target.value }))
                 }
               />
+              {isBulkSelection && (
+                <p className="text-xs text-muted-foreground">
+                  Leave blank to use each image filename as its slide title.
+                </p>
+              )}
               {errors.title && (
                 <p className="flex items-center gap-1 text-xs text-destructive">
                   <AlertCircle className="h-3 w-3" /> {errors.title}
@@ -601,9 +780,13 @@ export default function AdminBannersPage() {
                 <Label htmlFor="banner-type">Type</Label>
                 <Select
                   value={form.type}
-                  onValueChange={(v) =>
-                    setForm((f) => ({ ...f, type: v as "banner" | "popup" }))
-                  }
+                  onValueChange={(v) => {
+                    setForm((f) => ({ ...f, type: v as "banner" | "popup" }));
+                    if (v === "popup" && selectedMedia.length > 1) {
+                      setSelectedMedia((current) => current.slice(0, 1));
+                      toast.info("Popups support one media file; extra selections were removed.");
+                    }
+                  }}
                 >
                   <SelectTrigger id="banner-type" data-ocid="banner-form-type">
                     <SelectValue />
@@ -643,7 +826,54 @@ export default function AdminBannersPage() {
               )}
             </div>
 
+            {/* Carousel Order */}
+            {form.type === "banner" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="banner-order">Homepage slide order</Label>
+                <Input
+                  id="banner-order"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={form.order}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      order: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                    }))
+                  }
+                  data-ocid="banner-form-order"
+                />
+                <p className="text-xs text-muted-foreground">
+                  1 appears first, then 2, 3, and so on.
+                </p>
+              </div>
+            )}
+
             {/* CTA */}
+            {form.type === "banner" && (
+              <div className="space-y-1.5">
+                <BannerProductPicker
+                  products={products}
+                  productId={form.productId}
+                  onChange={(productId) => setForm((f) => ({ ...f, productId }))}
+                  disabled={isBulkSelection || productsLoading || Boolean(productsError)}
+                />
+                {productsError ? (
+                  <p className="text-xs text-destructive">Could not load products: {productsError}</p>
+                ) : form.productId && !productsLoading && !products.some((product) => product.id === form.productId) ? (
+                  <p className="text-xs text-destructive">
+                    This product is inactive or no longer available. Select an active product.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {isBulkSelection
+                      ? "After uploading multiple slides, edit each slide to choose its product."
+                      : "Select the kit from Products (for example, DIY Kits). The image opens its product page with current price and kit details. A linked product takes priority over the CTA link."}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="banner-cta-text">CTA Button Text</Label>
@@ -692,31 +922,97 @@ export default function AdminBannersPage() {
 
             {/* Image Upload */}
             <div className="space-y-2">
-              <Label>Banner Image (optional)</Label>
+              <Label>
+                {editingBanner ? "Banner Media (optional)" : "Banner Media (up to 5 files)"}
+              </Label>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/webm"
+                multiple={!editingBanner && form.type === "banner"}
                 className="hidden"
                 onChange={handleImageChange}
                 data-ocid="banner-form-image-input"
               />
+              <p className="text-xs text-muted-foreground">
+                Images and GIFs up to 5 MB; short MP4/WebM videos up to 25 MB.
+              </p>
+              {form.type === "banner" && (
+                <p className="text-xs text-muted-foreground">
+                  Active MP4/WebM or GIF banners appear in the cinematic hero; static images appear in the kit slider.
+                </p>
+              )}
 
-              {imagePreview ? (
-                <div className="relative overflow-hidden rounded-lg border border-border/50">
-                  <img
-                    src={imagePreview}
-                    alt="Preview"
-                    className={`w-full object-cover ${
-                      form.type === "popup" ? "aspect-square" : "aspect-[16/5]"
-                    }`}
-                  />
+              {selectedMedia.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {selectedMedia.map(({ file, previewUrl, type }, index) => (
+                    <div
+                      key={`${file.name}-${index}`}
+                      className="relative overflow-hidden rounded-lg border border-border/50 bg-muted/20 p-2"
+                    >
+                      {type === "video" ? (
+                        <video
+                          src={previewUrl}
+                          aria-label={`${file.name} preview`}
+                          muted
+                          loop
+                          playsInline
+                          controls
+                          className="aspect-[4/3] w-full rounded-md object-contain"
+                        />
+                      ) : (
+                        <img
+                          src={previewUrl}
+                          alt={`${file.name} preview`}
+                          className="aspect-[4/3] w-full rounded-md object-contain"
+                        />
+                      )}
+                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                        {file.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedMedia((current) =>
+                            current.filter((_, imageIndex) => imageIndex !== index),
+                          )
+                        }
+                        className="absolute right-3 top-3 rounded-full bg-background/90 px-2 py-1 text-xs text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : mediaPreview ? (
+                <div className="relative overflow-hidden rounded-lg border border-border/50 bg-muted/20 p-2">
+                  {previewIsVideo ? (
+                    <video
+                      src={mediaPreview}
+                      aria-label="Banner video preview"
+                      muted
+                      loop
+                      playsInline
+                      controls
+                      className="max-h-64 w-full rounded-md object-contain"
+                    />
+                  ) : (
+                    <img
+                      src={mediaPreview}
+                      alt="Banner preview"
+                      className="max-h-64 w-full rounded-md object-contain"
+                    />
+                  )}
                   <button
                     onClick={() => {
-                      setImageFile(null);
-                      setImagePreview("");
+                      setMediaPreview("");
+                      setRemoveMedia(
+                        Boolean(editingBanner?.imageUrl || editingBanner?.videoUrl),
+                      );
+                      if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
-                    className="absolute top-2 right-2 rounded-full bg-background/80 p-1 text-xs text-muted-foreground hover:text-destructive"
+                    className="absolute right-3 top-3 rounded-full bg-background/90 px-2 py-1 text-xs text-muted-foreground hover:text-destructive"
                     aria-label="Remove image"
                     type="button"
                   >
@@ -731,8 +1027,19 @@ export default function AdminBannersPage() {
                   data-ocid="banner-form-image-upload"
                 >
                   <Upload className="h-6 w-6" />
-                  Click to upload image
+                  {editingBanner ? "Click to choose an image, GIF, or video" : "Click to choose up to 5 images, GIFs, or videos"}
                 </button>
+              )}
+              {(selectedMedia.length > 0 || mediaPreview) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  {editingBanner ? "Choose replacement media" : "Choose different media files"}
+                </Button>
               )}
             </div>
 

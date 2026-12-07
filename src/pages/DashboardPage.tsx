@@ -23,7 +23,11 @@ type Section =
   | "coupons"
   | "profile";
 
-const SECTION_COMPONENTS: Record<Section, ComponentType> = {
+interface DashboardSectionProps {
+  onNavigate?: (section: string) => void;
+}
+
+const SECTION_COMPONENTS: Record<Section, ComponentType<DashboardSectionProps>> = {
   overview: DashboardOverview,
   orders: DashboardOrders,
   tracking: DashboardTracking,
@@ -77,7 +81,9 @@ export function DashboardPage() {
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
         >
-          <SectionComponent />
+          <SectionComponent
+            onNavigate={(section) => setActiveSection(section as Section)}
+          />
         </motion.div>
       </AnimatePresence>
     </DashboardLayout>

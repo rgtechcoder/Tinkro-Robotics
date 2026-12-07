@@ -5,15 +5,17 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect, useState } from "react";
-import { auth } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
+import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { AdminProtectedRoute } from "./components/admin/AdminProtectedRoute";
+import { auth } from "./lib/firebase";
 
 const AdminAuthProvider = lazy(() =>
-  import("./context/AdminAuthContext").then((m) => ({ default: m.AdminAuthProvider })),
+  import("./context/AdminAuthContext").then((m) => ({
+    default: m.AdminAuthProvider,
+  })),
 );
 
 // ─── Static public pages (lightweight, always needed) ─────────────────────────
@@ -30,6 +32,9 @@ const BlogPage = lazy(() =>
 const ContactPage = lazy(() =>
   import("./pages/ContactPage").then((m) => ({ default: m.ContactPage })),
 );
+const TinkroHubPage = lazy(() =>
+  import("./pages/TinkroHubPage").then((m) => ({ default: m.TinkroHubPage })),
+);
 const FaqPage = lazy(() =>
   import("./pages/FaqPage").then((m) => ({ default: m.FaqPage })),
 );
@@ -37,7 +42,9 @@ const LabsPage = lazy(() =>
   import("./pages/LabsPage").then((m) => ({ default: m.LabsPage })),
 );
 const OrderSuccessPage = lazy(() =>
-  import("./pages/OrderSuccessPage").then((m) => ({ default: m.OrderSuccessPage })),
+  import("./pages/OrderSuccessPage").then((m) => ({
+    default: m.OrderSuccessPage,
+  })),
 );
 const ProductsPage = lazy(() =>
   import("./pages/ProductsPage").then((m) => ({ default: m.ProductsPage })),
@@ -46,7 +53,9 @@ const ReturnsPage = lazy(() =>
   import("./pages/ReturnsPage").then((m) => ({ default: m.ReturnsPage })),
 );
 const ShippingPolicyPage = lazy(() =>
-  import("./pages/ShippingPolicyPage").then((m) => ({ default: m.ShippingPolicyPage })),
+  import("./pages/ShippingPolicyPage").then((m) => ({
+    default: m.ShippingPolicyPage,
+  })),
 );
 const TrackOrderPage = lazy(() =>
   import("./pages/TrackOrderPage").then((m) => ({ default: m.TrackOrderPage })),
@@ -54,17 +63,41 @@ const TrackOrderPage = lazy(() =>
 const WarrantyPage = lazy(() =>
   import("./pages/WarrantyPage").then((m) => ({ default: m.WarrantyPage })),
 );
+const ComparePage = lazy(() =>
+  import("./pages/ComparePage").then((m) => ({ default: m.ComparePage })),
+);
 const WishlistPage = lazy(() =>
   import("./pages/WishlistPage").then((m) => ({ default: m.WishlistPage })),
 );
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 
 // ─── Lazy-loaded heavy public pages ───────────────────────────────────────────
+const loadProductDetailPage = () =>
+  import("./pages/ProductDetailPage").then((m) => {
+    loadedProductDetail = m.ProductDetailPage;
+    return m;
+  });
+let loadedProductDetail: ComponentType | null = null;
 const ProductDetailPage = lazy(() =>
-  import("./pages/ProductDetailPage").then((m) => ({
+  loadProductDetailPage().then((m) => ({
     default: m.ProductDetailPage,
   })),
 );
+
+// Warm the product detail + product list chunks once the browser is idle so
+// the first product click does not wait on a network round-trip.
+if (typeof window !== "undefined") {
+  const warm = () => {
+    void loadProductDetailPage();
+    void import("./pages/ProductsPage");
+  };
+  if (document.readyState === "complete") window.setTimeout(warm, 300);
+  else window.addEventListener("load", () => window.setTimeout(warm, 300), { once: true });
+  document.addEventListener("pointerover", (e) => {
+    const t = e.target as Element | null;
+    if (t?.closest?.('a[href^="/product/"]')) warm();
+  }, { once: true, passive: true });
+}
 const CheckoutPage = lazy(() =>
   import("./pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage })),
 );
@@ -95,6 +128,7 @@ const AdminLabSetupPage = lazy(() => import("./pages/admin/AdminLabSetupPage"));
 const AdminBlogPage = lazy(() => import("./pages/admin/AdminBlogPage"));
 const AdminBannersPage = lazy(() => import("./pages/admin/AdminBannersPage"));
 const AdminCouponsPage = lazy(() => import("./pages/admin/AdminCouponsPage"));
+const AdminAnalyticsPage = lazy(() => import("./pages/admin/AdminAnalyticsPage"));
 const AdminEnquiriesPage = lazy(
   () => import("./pages/admin/AdminEnquiriesPage"),
 );
@@ -105,6 +139,14 @@ const AdminExportPage = lazy(() => import("./pages/admin/AdminExportPage"));
 const AdminEmailPage = lazy(() => import("./pages/admin/AdminEmailPage"));
 const AdminNewsletterPage = lazy(
   () => import("./pages/admin/AdminNewsletterPage"),
+);
+const AdminCertificatesPage = lazy(
+  () => import("./pages/admin/AdminCertificatesPage"),
+);
+const CertificateVerificationPage = lazy(() =>
+  import("./pages/CertificateVerificationPage").then((m) => ({
+    default: m.CertificateVerificationPage,
+  })),
 );
 
 // ─── Skeleton fallbacks ────────────────────────────────────────────────────────
@@ -303,13 +345,18 @@ const homeRoute = createRoute({
 const productDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/product/$slug",
-  component: () => (
-    <ErrorBoundary>
-      <Suspense fallback={<PageLoadingSkeleton />}>
-        <ProductDetailPage />
-      </Suspense>
-    </ErrorBoundary>
-  ),
+  loader: () => loadProductDetailPage(),
+  component: function ProductDetailRouteComponent() {
+    const { slug } = productDetailRoute.useParams();
+    const Page = loadedProductDetail ?? ProductDetailPage;
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<PageLoadingSkeleton />}>
+          <Page key={slug} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  },
 });
 
 interface ProductsSearch {
@@ -325,6 +372,18 @@ const productsRoute = createRoute({
     category: typeof search.category === "string" ? search.category : undefined,
     q: typeof search.q === "string" ? search.q : undefined,
   }),
+});
+
+const certificateVerificationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/verify-certificate/$certificateId",
+  component: () => (
+    <ErrorBoundary>
+      <Suspense fallback={<PageLoadingSkeleton />}>
+        <CertificateVerificationPage />
+      </Suspense>
+    </ErrorBoundary>
+  ),
 });
 
 const loginRoute = createRoute({
@@ -417,6 +476,16 @@ const wishlistRoute = createRoute({
   component: WishlistPage,
 });
 
+const compareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/compare",
+  component: () => (
+    <Suspense fallback={<PageLoadingSkeleton />}>
+      <ComparePage />
+    </Suspense>
+  ),
+});
+
 const trackOrderRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/track-order",
@@ -434,6 +503,18 @@ const contactRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): ContactSearch => ({
     subject: typeof search.subject === "string" ? search.subject : undefined,
   }),
+});
+
+const tinkroHubRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tinkro-hub",
+  component: () => (
+    <ErrorBoundary>
+      <Suspense fallback={<PageLoadingSkeleton />}>
+        <TinkroHubPage />
+      </Suspense>
+    </ErrorBoundary>
+  ),
 });
 
 const checkoutRoute = createRoute({
@@ -596,6 +677,20 @@ const adminLabSetupRoute = createRoute({
   ),
 });
 
+const adminAnalyticsRoute = createRoute({
+  getParentRoute: () => adminRootRoute,
+  path: "/admin/analytics",
+  component: () => (
+    <ErrorBoundary>
+      <Suspense fallback={<AdminPageSkeleton />}>
+        <AdminProtectedRoute>
+          <AdminAnalyticsPage />
+        </AdminProtectedRoute>
+      </Suspense>
+    </ErrorBoundary>
+  ),
+});
+
 const adminCouponsRoute = createRoute({
   getParentRoute: () => adminRootRoute,
   path: "/admin/coupons",
@@ -750,10 +845,25 @@ const adminNewsletterRoute = createRoute({
   ),
 });
 
+const adminCertificatesRoute = createRoute({
+  getParentRoute: () => adminRootRoute,
+  path: "/admin/certificates",
+  component: () => (
+    <ErrorBoundary>
+      <Suspense fallback={<AdminPageSkeleton />}>
+        <AdminProtectedRoute>
+          <AdminCertificatesPage />
+        </AdminProtectedRoute>
+      </Suspense>
+    </ErrorBoundary>
+  ),
+});
+
 const publicRouteTree = rootRoute.addChildren([
   homeRoute,
   productDetailRoute,
   productsRoute,
+  certificateVerificationRoute,
   loginRoute,
   labsRoute,
   blogRoute,
@@ -767,10 +877,12 @@ const publicRouteTree = rootRoute.addChildren([
   warrantyRoute,
   trackOrderRoute,
   contactRoute,
+  tinkroHubRoute,
   checkoutRoute,
   orderSuccessRoute,
   dashboardRoute,
   wishlistRoute,
+  compareRoute,
 ]);
 
 const adminRouteTree = adminRootRoute.addChildren([
@@ -783,6 +895,7 @@ const adminRouteTree = adminRootRoute.addChildren([
   adminOrdersRoute,
   adminLabSetupRoute,
   adminCouponsRoute,
+  adminAnalyticsRoute,
   adminUsersRoute,
   adminBlogRoute,
   adminKnowledgeHubRoute,
@@ -793,13 +906,19 @@ const adminRouteTree = adminRootRoute.addChildren([
   adminExportRoute,
   adminEmailRoute,
   adminNewsletterRoute,
+  adminCertificatesRoute,
 ]);
 
 // Determine which route tree to use based on path prefix
 const isAdminPath = window.location.pathname.startsWith("/admin");
 const routeTree = isAdminPath ? adminRouteTree : publicRouteTree;
 
-const router = createRouter({ routeTree });
+const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  defaultPreloadStaleTime: 30_000,
+  defaultPendingMinMs: 0,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -24,6 +24,18 @@ export interface ImportOptions {
   generateMissingSeo: boolean;
 }
 
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
+  createNewProducts: true,
+  updateExistingProducts: false,
+  skipExistingProducts: true,
+  replaceExistingProducts: false,
+  updateOnlySeo: false,
+  updateOnlyPrice: false,
+  updateOnlyStock: false,
+  dryRun: true,
+  generateMissingSeo: true,
+};
+
 export interface BlogImportOptions {
   createNewArticles: boolean;
   updateExistingArticles: boolean;
@@ -1307,6 +1319,19 @@ export function validateBulkImportRows({
     });
   });
 
+  const imageRowsByUrl = new Map<string, number[]>();
+  const imageHeader = mapping.images || mapping.gallery;
+  if (imageHeader) {
+    for (const [index, row] of rows.entries()) {
+      for (const imageUrl of toArray(row[imageHeader])) {
+        const key = imageUrl.toLowerCase();
+        const rowNumbers = imageRowsByUrl.get(key) ?? [];
+        rowNumbers.push(index + 2);
+        imageRowsByUrl.set(key, rowNumbers);
+      }
+    }
+  }
+
   rows.forEach((row, index) => {
     const issues: ImportIssue[] = [];
     const normalizedValues: Partial<AdminProduct> & Record<string, unknown> = {};
@@ -1516,6 +1541,21 @@ export function validateBulkImportRows({
       seenSkus.add(sku.toLowerCase());
     }
 
+    const repeatedImageUrl = (normalizedValues.images as string[] | undefined)?.find(
+      (imageUrl) => {
+        const rowNumbers = imageRowsByUrl.get(imageUrl.toLowerCase()) ?? [];
+        return rowNumbers.length > 1 && rowNumbers[0] === index + 2;
+      },
+    );
+    if (repeatedImageUrl) {
+      const rowNumbers = imageRowsByUrl.get(repeatedImageUrl.toLowerCase()) ?? [];
+      issues.push({
+        row: index + 2,
+        type: "warning",
+        message: `This image URL is used by ${rowNumbers.length} products in the file (for example, rows ${rowNumbers.slice(0, 5).join(", ")}). Verify each product has the correct image before importing.`,
+      });
+    }
+
     if (category && !categoryNames.has(normalizeCategoryKey(category)[0] || "")) {
       issues.push({
         row: index + 2,
@@ -1593,11 +1633,30 @@ export function validateBulkImportRows({
       });
     }
 
+    const explicitlyUpdatesExisting =
+      !options.skipExistingProducts &&
+      (options.replaceExistingProducts ||
+        options.updateExistingProducts ||
+        options.updateOnlySeo ||
+        options.updateOnlyPrice ||
+        options.updateOnlyStock);
+    if (existingProduct) {
+      issues.push({
+        row: index + 2,
+        type: "warning",
+        message: explicitlyUpdatesExisting
+          ? `Duplicate SKU ${sku} matches existing product “${existingProduct.name}”. This row is set to update the existing product${options.replaceExistingProducts ? ", including provided images" : "; SKU and existing images will be preserved"}.`
+          : `Duplicate SKU ${sku} matches existing product “${existingProduct.name}”. The row will be skipped and the existing product will remain unchanged. Change the SKU to add it as a new product, or explicitly enable an update option.`,
+      });
+    }
+
     let action: ImportRowForValidation["action"] = "skip";
     if (issues.some((issue) => issue.type === "error")) {
       action = "skip";
     } else if (existingProduct) {
-      if (options.replaceExistingProducts) {
+      if (options.skipExistingProducts) {
+        action = "skip";
+      } else if (options.replaceExistingProducts) {
         action = "update";
       } else if (options.updateOnlySeo) {
         action = "update";
@@ -1605,8 +1664,6 @@ export function validateBulkImportRows({
         action = "update";
       } else if (options.updateOnlyStock) {
         action = "update";
-      } else if (options.skipExistingProducts) {
-        action = "skip";
       } else if (options.updateExistingProducts) {
         action = "update";
       } else {
@@ -1638,7 +1695,7 @@ export function validateBulkImportRows({
   };
 }
 
-function buildImportPayload({
+export function buildImportPayload({
   row,
   options,
   existingProduct,
@@ -1749,6 +1806,15 @@ function buildImportPayload({
   ]);
 
   fieldsToApply.forEach((field) => {
+    if (
+      existingProduct &&
+      (field === "sku" ||
+        (!options.replaceExistingProducts &&
+          (field === "images" || field === "gallery")))
+    ) {
+      return;
+    }
+
     const hadExcel = Object.prototype.hasOwnProperty.call(row.normalizedValues, field);
     const existingValue = existingProduct ? (existingProduct as unknown as Record<string, unknown>)[field] : undefined;
     const newValue = (row.normalizedValues as Record<string, unknown>)[field];
@@ -1792,7 +1858,13 @@ function buildImportPayload({
     id: existingProduct?.id,
   } as Partial<AdminProduct> & Record<string, unknown>;
 
-  if (Array.isArray(payloadWithExisting.images) && payloadWithExisting.images.length > 0) {
+  if (existingProduct && !options.replaceExistingProducts) {
+    const existingMainImage = existingProduct.image || existingProduct.images?.[0];
+    if (existingMainImage) payloadWithExisting.image = existingMainImage;
+  } else if (
+    Array.isArray(payloadWithExisting.images) &&
+    payloadWithExisting.images.length > 0
+  ) {
     payloadWithExisting.image = payloadWithExisting.images[0];
   }
 

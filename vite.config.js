@@ -26,9 +26,8 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
-          const parts = id.toString().split("node_modules/")[1].split("/");
-          const pkg = parts[0].startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
-          return `vendor-${pkg}`;
+          if (/node_modules\/(@firebase|firebase)\//.test(id)) return "vendor-firebase";
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
         },
       },
     },

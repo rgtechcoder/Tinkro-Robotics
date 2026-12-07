@@ -60,6 +60,17 @@ export function ReturnsPage() {
               and inspect the returned item.
             </p>
           </div>
+          <div className="rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm p-6 space-y-3">
+            <h2 className="text-base font-semibold text-foreground">
+              Cash on Delivery advance
+            </h2>
+            <p>
+              COD orders require an advance payment of 50% of the order total,
+              with a minimum advance of ₹100. If you cancel before shipment, the
+              advance is eligible for a manual refund. Once the order has shipped,
+              the COD advance is non-refundable.
+            </p>
+          </div>
         </div>
       </div>
     </section>

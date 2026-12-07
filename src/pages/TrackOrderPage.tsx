@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { doc, getDoc } from "firebase/firestore";
+import { ORDER_STEPS, orderStepIndex } from "../lib/analytics";
+import { auth, db } from "../lib/firebase";
 import { upsertLinkTag, upsertMetaTag } from "../lib/seo";
 
 export function TrackOrderPage() {
   const [orderId, setOrderId] = useState("");
+  const [state, setState] = useState<
+    "idle" | "loading" | "found" | "notfound"
+  >("idle");
+  const [order, setOrder] = useState<{
+    status: string;
+    trackingId?: string;
+    estimatedDelivery?: string;
+  } | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -22,9 +33,33 @@ export function TrackOrderPage() {
     upsertMetaTag("property", "og:url", canonicalUrl);
   }, []);
 
-  function handleTrack() {
-    if (!orderId.trim()) return;
-    navigate({ to: "/dashboard" });
+  async function handleTrack() {
+    const id = orderId.trim();
+    if (!id) return;
+    const user = auth.currentUser;
+    if (!user) {
+      navigate({ to: "/login" });
+      return;
+    }
+    setState("loading");
+    try {
+      const snap = await getDoc(doc(db, "orders", id));
+      const data = snap.exists() ? snap.data() : null;
+      if (!data || data.userId !== user.uid) {
+        setState("notfound");
+        return;
+      }
+      setOrder({
+        status: String(data.status ?? "placed"),
+        trackingId: data.trackingId ? String(data.trackingId) : undefined,
+        estimatedDelivery: data.estimatedDelivery
+          ? String(data.estimatedDelivery)
+          : undefined,
+      });
+      setState("found");
+    } catch {
+      setState("notfound");
+    }
   }
 
   return (
@@ -55,7 +90,8 @@ export function TrackOrderPage() {
             />
             <button
               type="button"
-              onClick={handleTrack}
+              onClick={() => void handleTrack()}
+              disabled={state === "loading"}
               className="h-11 px-5 rounded-xl text-sm font-semibold text-white transition-smooth"
               style={{
                 background:
@@ -65,6 +101,48 @@ export function TrackOrderPage() {
               Track
             </button>
           </div>
+          {state === "notfound" && (
+            <p className="mt-3 text-sm text-red-500" role="alert">
+              Order not found. Check the order ID and log in with the account used to place the order.
+            </p>
+          )}
+          {state === "found" && order && (
+            <div className="mt-5" data-ocid="order-stepper">
+              {order.status === "cancelled" ? (
+                <p className="text-sm font-semibold text-red-500">
+                  This order was cancelled.
+                </p>
+              ) : (
+                <ol className="flex items-start">
+                  {ORDER_STEPS.map((step, i) => {
+                    const active = i <= orderStepIndex(order.status);
+                    return (
+                      <li key={step} className="flex-1 text-center text-xs">
+                        <div
+                          className={`mx-auto h-7 w-7 rounded-full flex items-center justify-center font-bold ${active ? "bg-[#F47B20] text-white" : "bg-muted text-muted-foreground"}`}
+                        >
+                          {i + 1}
+                        </div>
+                        <p
+                          className={`mt-1 capitalize ${active ? "text-foreground font-medium" : "text-muted-foreground"}`}
+                        >
+                          {step}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {order.trackingId && (
+                <p className="mt-4 text-sm">Tracking ID: {order.trackingId}</p>
+              )}
+              {order.estimatedDelivery && (
+                <p className="text-sm text-muted-foreground">
+                  Estimated delivery: {order.estimatedDelivery}
+                </p>
+              )}
+            </div>
+          )}
           <p className="text-xs text-muted-foreground mt-3">
             Prefer email updates? Check your inbox for shipping and delivery
             notifications.

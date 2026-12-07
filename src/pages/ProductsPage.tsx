@@ -113,6 +113,7 @@ import {
   CircuitBoard,
   Cpu,
   Gauge,
+  GitCompare,
   Heart,
   IndianRupee,
   ShieldCheck,
@@ -143,6 +144,7 @@ import {
 } from "../lib/seo";
 import { getProductRouteParam } from "../lib/slug";
 import { useCartStore } from "../store/cartStore";
+import { useCompareStore } from "../store/compareStore";
 import { useWishlistStore } from "../store/wishlistStore";
 import type { AdminProduct } from "../types/admin";
 
@@ -153,7 +155,30 @@ const SORT_OPTIONS = [
   { value: "price-asc", label: "Price: Low to High" },
   { value: "price-desc", label: "Price: High to Low" },
   { value: "rating", label: "Top Rated" },
+  { value: "discount", label: "Biggest Discount" },
+  { value: "name", label: "Name: A to Z" },
+  { value: "newest", label: "Newest First" },
 ];
+
+function isProductInStock(p: AdminProduct): boolean {
+  return p.inStock !== false && Number(p.stock ?? 0) > 0;
+}
+
+function discountPercent(p: AdminProduct): number {
+  if (p.originalPrice > p.price && p.originalPrice > 0) {
+    return ((p.originalPrice - p.price) / p.originalPrice) * 100;
+  }
+  return Number(p.discount ?? 0);
+}
+
+function createdAtMs(p: AdminProduct): number {
+  const value = p.createdAt as unknown;
+  if (value && typeof value === "object" && "toMillis" in value) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  const parsed = Date.parse(String(value ?? ""));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
 
 const SHOP_BENEFITS = [
   {
@@ -229,6 +254,9 @@ export function ProductCard({
   const toggleItem = useWishlistStore((s) => s.toggleItem);
   const isInWishlist = useWishlistStore((s) => s.isInWishlist);
   const wishlisted = isInWishlist(product.id);
+  const compared = useCompareStore((s) => s.ids.includes(product.id));
+  const toggleCompare = useCompareStore((s) => s.toggle);
+  const { addToast } = useToastContext();
   const isPriority = index < 4;
   const heroImages = product.images && product.images.length > 0 ? product.images : [product.image ?? "/placeholder.jpg"];
   const discountPct =
@@ -276,9 +304,10 @@ export function ProductCard({
             name: product.name,
             image: heroImages[0],
             price: product.price,
+            minOrderQty: product.minOrderQty,
           })
         }
-        className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-smooth hover:bg-white"
+        className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-smooth hover:bg-white"
         data-ocid={`wishlist-toggle-${product.id}`}
       >
         <Heart
@@ -286,6 +315,24 @@ export function ProductCard({
             wishlisted ? "fill-red-500 text-red-500" : "text-muted-foreground"
           }`}
         />
+      </button>
+      <button
+        type="button"
+        aria-pressed={compared}
+        aria-label={compared ? "Remove from compare" : "Add to compare"}
+        onClick={() => {
+          if (!toggleCompare(product.id)) {
+            addToast("You can compare up to 4 products at a time.", "info");
+          }
+        }}
+        className={`absolute top-12 right-3 z-10 w-8 h-8 rounded-full backdrop-blur-sm flex items-center justify-center transition-smooth ${
+          compared
+            ? "bg-[#F47B20] text-white opacity-100"
+            : "bg-white/80 text-muted-foreground lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white"
+        }`}
+        data-ocid={`compare-toggle-${product.id}`}
+      >
+        <GitCompare className="w-4 h-4" />
       </button>
 
       {/* Product images carousel */}
@@ -568,6 +615,8 @@ interface FilterPanelProps {
   onMinPrice: (v: string) => void;
   maxPrice: string;
   onMaxPrice: (v: string) => void;
+  inStockOnly: boolean;
+  onInStockOnly: (v: boolean) => void;
   activeFilterCount: number;
   onReset: () => void;
   categoryOptions: CategoryOption[];
@@ -580,6 +629,8 @@ export function FilterPanelContent({
   onMinPrice,
   maxPrice,
   onMaxPrice,
+  inStockOnly,
+  onInStockOnly,
   activeFilterCount,
   onReset,
   categoryOptions,
@@ -659,6 +710,23 @@ export function FilterPanelContent({
         </div>
       </div>
 
+      {/* Availability */}
+      <div>
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          Availability
+        </h3>
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => onInStockOnly(e.target.checked)}
+            data-ocid="filter-in-stock"
+            className="h-4 w-4 rounded border-border accent-[#F47B20]"
+          />
+          In stock only
+        </label>
+      </div>
+
       {/* Reset */}
       {activeFilterCount > 0 && (
         <button
@@ -692,6 +760,7 @@ export function ProductsPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState("all");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState("relevance");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -750,6 +819,7 @@ export function ProductsPage() {
           name: product.name,
           image: heroImage,
           price: product.price,
+          minOrderQty: product.minOrderQty,
         },
         1,
       );
@@ -768,6 +838,7 @@ export function ProductsPage() {
           name: product.name,
           image: heroImage,
           price: product.price,
+          minOrderQty: product.minOrderQty,
         },
         1,
       );
@@ -780,6 +851,7 @@ export function ProductsPage() {
     setSelectedCategoryId("all");
     setMinPrice("");
     setMaxPrice("");
+    setInStockOnly(false);
     setSortBy("relevance");
     navigate({ to: "/products" });
   }, [navigate]);
@@ -788,6 +860,7 @@ export function ProductsPage() {
     selectedCategoryId !== "all",
     minPrice !== "",
     maxPrice !== "",
+    inStockOnly,
   ].filter(Boolean).length;
 
   // Client-side filtering with categoryIds array-contains + string fallback
@@ -813,19 +886,34 @@ export function ProductsPage() {
     const max = maxPrice !== "" ? Number.parseFloat(maxPrice) : null;
     if (min !== null) result = result.filter((p) => p.price >= min);
     if (max !== null) result = result.filter((p) => p.price <= max);
+    if (inStockOnly) result = result.filter(isProductInStock);
 
     if (sortBy === "price-asc") result.sort((a, b) => a.price - b.price);
     else if (sortBy === "price-desc") result.sort((a, b) => b.price - a.price);
     else if (sortBy === "rating")
       result.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    else if (sortBy === "discount")
+      result.sort((a, b) => discountPercent(b) - discountPercent(a));
+    else if (sortBy === "name")
+      result.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sortBy === "newest")
+      result.sort((a, b) => createdAtMs(b) - createdAtMs(a));
 
     return result;
-  }, [selectedCategoryId, minPrice, maxPrice, sortBy, products, searchTerm]);
+  }, [
+    selectedCategoryId,
+    minPrice,
+    maxPrice,
+    inStockOnly,
+    sortBy,
+    products,
+    searchTerm,
+  ]);
 
   // Keep each desktop page to six rows with the fixed 3-column sidebar layout.
   const pageSize = 18;
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
-  const paginationResetKey = `${selectedCategoryId}|${minPrice}|${maxPrice}|${sortBy}|${searchTerm}`;
+  const paginationResetKey = `${selectedCategoryId}|${minPrice}|${maxPrice}|${inStockOnly}|${sortBy}|${searchTerm}`;
 
   useEffect(() => {
     void paginationResetKey;
@@ -1030,6 +1118,8 @@ export function ProductsPage() {
     onMinPrice: setMinPrice,
     maxPrice,
     onMaxPrice: setMaxPrice,
+    inStockOnly,
+    onInStockOnly: setInStockOnly,
     activeFilterCount,
     onReset: resetFilters,
     categoryOptions,
@@ -1150,7 +1240,7 @@ export function ProductsPage() {
                 r="4"
                 fill={node.color}
                 filter="url(#circuit-glow)"
-                animate={{ opacity: [0.35, 1, 0.35], r: [3, 5, 3] }}
+                animate={{ opacity: [0.35, 1, 0.35] }}
                 transition={{ duration: 2.2, repeat: Number.POSITIVE_INFINITY, ease: "easeInOut", delay: node.cx / 500 }}
               />
             ))}
@@ -1632,6 +1722,16 @@ export function ProductsPage() {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-smooth"
                   >
                     Max ₹{maxPrice}
+                    <X size={11} />
+                  </button>
+                )}
+                {inStockOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setInStockOnly(false)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-smooth"
+                  >
+                    In stock only
                     <X size={11} />
                   </button>
                 )}

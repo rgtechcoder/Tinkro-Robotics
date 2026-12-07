@@ -81,12 +81,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/1-cell-18650-battery-holder</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/1-digit-7-segment-led-display</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/1-meter-red-silicone-tube-flexible-rubber-hose-id-1mm-x-3mm-od</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/1045-drone-propeller-pair-cw-and-ccw-with-adapter-rings-black</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/11-1v-3s-18650-li-ion-battery-pack</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/12v-dc-high-pressure-mini-water-spray-pump</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -106,6 +126,26 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/16x2-lcd-display-module-with-i2c-interface-blue</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/18650-li-ion-3-7v-3000mah-rechargeable-battery</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/18650-li-ion-battery-type-c-charging-module-combo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/1n4007-rectifier-diode</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/1s-bms-battery-management-system-3-7v-li-ion-protection-board</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -116,7 +156,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/2-8-inch-tft-touch-display-ili9341</loc>
+    <loc>https://tinkro.in/product/2-8-inch-tft-touch-screen-display</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -136,12 +176,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/2-digit-7-segment-led-display</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/2-in-1-reversible-screwdriver</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/28byj-48-stepper-motor-with-uln2003-driver</loc>
+    <loc>https://tinkro.in/product/2200kv-brushless-dc-motor-bldc</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/28byj-48-stepper-motor-with-uln2003-driver-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -156,12 +206,52 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/3-7v-1800mah-li-po-rechargeable-battery</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/3-7v-2000mah-18650-li-ion-cell</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/3-7v-2000mah-li-ion-rechargeable-battery-pack-of-10</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/3-7v-200mah-li-po-rechargeable-battery</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/3-7v-600mah-li-po-rechargeable-battery</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/3-digit-7-segment-led-display</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/3-pin-jst-xh-2-54mm-plug-and-socket-with-cable</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/3-pin-pcb-mount-terminal-block-screw-type-5mm-pitch</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/3-slot-18650-battery-holder</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/30a-electronic-speed-controller-esc-for-brushless-motor</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -176,7 +266,37 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/4-pin-jst-female-to-female-connector-cable-2-54mm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/4-pin-jst-xh-female-cable-2-54mm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/4-pin-jst-xh-male-connector-2-54mm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/4-slot-18650-battery-holder</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/4-slot-18650-li-ion-battery-charger</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/4s-bms-battery-management-system-14-8v-16-8v-li-ion-protection-board</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/4wd-transparent-acrylic-robot-chassis-kit</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -191,7 +311,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/5a-current-sensor-module-acs712</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/5a-glass-fuse-5x20mm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/5mm-4-pin-rgb-led-pack-of-10</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -231,7 +361,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/5v-on-off-switch</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/5v-relay-module-ir-obstacle-sensor-module-combo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/5v-single-channel-relay-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/5v-single-channel-relay-module-pack-of-5</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -261,12 +406,12 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/9v-battery-connector-clip</loc>
+    <loc>https://tinkro.in/product/9v-battery-snap-connector</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/9v-dc-battery</loc>
+    <loc>https://tinkro.in/product/9v-battery-with-snap-connector</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -286,12 +431,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/alligator-clip-test-leads-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/alligator-clip-test-leads-set</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/arduino-mega-2560</loc>
+    <loc>https://tinkro.in/product/anti-sleep-alarm-for-drivers-kit-arduino-based-safety-project</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -316,12 +466,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/arduino-nano-v3-0-compatible-board-with-usb-cable-ch340</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/arduino-sensor-shield-v5-0-uno</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/arduino-uno-r3-atmega328p</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/arduino-uno-r3-smd-compatible-board-with-usb-cable</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -341,7 +501,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/automatic-plant-watering-kit-without-arduino-standalone</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/automatic-plant-watering-system-kit-arduino-based-smart-garden</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/automatic-solar-tracker-kit-arduino-based-diy-project</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/automatic-toll-gate-system-kit-arduino-based-diy-project</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/basic-electronics-diy-starter-kit</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/bc547-npn-general-purpose-transistor</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -351,7 +536,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/bo-dc-motor</loc>
+    <loc>https://tinkro.in/product/bmp280-barometric-pressure-and-temperature-sensor-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -376,7 +561,37 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/capacitor-box-assorted-capacitors</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/carbon-fiber-3-blade-propeller-set-for-rc-aircraft-pack-of-4</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/caster-wheel-swivel-ball-for-robot-cars</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/cmos-coin-cell-battery-pack-of-5</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/copper-tape-0-5mm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/coreless-dc-motor-with-propeller-pack-of-4</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/coreless-dc-motor-with-propeller-set-pack-of-8</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -391,7 +606,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/dc-jack-female-connector-with-wire</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/dc-male-barrel-jack-power-connector-with-wire</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/dc-mini-water-pump-science-project-kit-with-pipe-and-9v-battery</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -406,7 +631,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/dc-toy-motor-3v-6v-pack-of-10</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/dc-toy-motor-3v-6v-pack-of-12</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/desoldering-pump-solder-sucker-spring-loaded</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/dht11-temperature-and-humidity-sensor-module-pack-of-2</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -431,12 +671,32 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/diy-4-wheel-robot-car-chassis-kit</loc>
+    <loc>https://tinkro.in/product/diy-dc-motor-combo-kit</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/diy-drone-kit-build-your-own-quadcopter</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/double-sided-universal-pcb-prototype-board-2x8-cm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/double-sided-universal-pcb-prototype-board-4x6-cm</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/dpdt-switch</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/drill-bit</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -456,6 +716,26 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/dual-shaft-bo-gear-motor-for-robot-car-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/dual-shaft-bo-gear-motor-with-wheel-pack-of-4</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/ehr-2-jst-connector-2-pin</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/electronic-connector-set-of-5</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/emg-muscle-sensor-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -467,6 +747,11 @@
   </url>
   <url>
     <loc>https://tinkro.in/product/esp32-c3-mini-development-board</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/esp32-cam-programming-module-esp32-cam-mb</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -486,7 +771,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/esp32-s3-mini-development-board</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/eye-blink-sensor-module-with-goggles</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/female-berg-strip-header-2-54mm</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -506,12 +801,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/flame-sensor-module-ir-fire-detection-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/flex-bend-sensor-2-2-inch</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/flux-soldering-paste-10g-for-pcb-smd-rework</loc>
+    <loc>https://tinkro.in/product/fr4-copper-clad-plate</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -526,6 +826,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/general-purpose-pcb-prototype-board-5x7-cm-pack-of-5</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/gps-module-neo-6m-ublox</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -536,7 +841,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/hc-sr04-ultrasonic-distance-sensor-module-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/hc-sr04-ultrasonic-distance-sensor-module-pack-of-5</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/hc-sr501-pir-motion-sensor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/heat-shrink-tube-set</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -562,6 +882,11 @@
   </url>
   <url>
     <loc>https://tinkro.in/product/hr202-humidity-sensor-module-with-pcb</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/hx711-load-cell-amplifier-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -601,6 +926,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/ir-sensor-5v-relay-module-mini-water-pump-combo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/ir-sensor-module-for-line-follower-and-obstacle-detection-pack-of-3</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/irf520-mosfet-driver-module-for-arduino-arm-raspberry-pi</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -611,7 +946,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/jumper-wire-combo-30-pcs-10-m-m-10-f-f-10-m-f</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/ky-008-laser-transmitter-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/l-shape-bo-gear-motor</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -646,6 +991,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/line-follower-robot-car-kit-without-arduino-relay-based</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/lm2596-dc-dc-buck-converter-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -676,12 +1026,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/max30100-heart-rate-and-pulse-oximeter-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/max4466-electret-microphone-amplifier-with-adjustable-gain-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/max7219-8x8-led-dot-matrix-display-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/max98357-i2s-3w-class-d-amplifier-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -721,7 +1081,27 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/mini-breadboard-170-point</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mini-brushed-dc-motor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/mini-dc-vibration-motor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mini-mp1584-dc-dc-buck-converter-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mini-screwdriver</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -751,6 +1131,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/mq-135-air-quality-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-136-hydrogen-sulfide-h2s-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/mq-2-gas-smoke-sensor-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -761,12 +1151,57 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/mq-4-methane-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-5-lpg-and-natural-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-6-lpg-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-7-carbon-monoxide-co-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-8-hydrogen-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mq-9-carbon-monoxide-and-flammable-gas-sensor-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/mt3608-dc-dc-step-up-boost-converter-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/multi-port-usb-power-bank-pcb-charging-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/ne555-timer-ic</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/neodymium-disc-magnet-10x5mm-ndfeb-rare-earth</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/night-lamp-kit-ne555-timer-based-automatic-led-light</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -786,17 +1221,27 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/nylon-cable-zip-ties-100mm-white-pack-of-100</loc>
+    <loc>https://tinkro.in/product/nrf24l01-wireless-transceiver-module-with-antenna-pack-of-2</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/ov7670-camera-module-vga-cmos-image-sensor</loc>
+    <loc>https://tinkro.in/product/nylon-cable-zip-ties-100mm-white</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/ov7670-vga-camera-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/pca9685-16-channel-servo-driver-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/pcb-antenna</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -816,12 +1261,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/phr-2-jst-connector-2-pin</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/piezo-buzzer-sensor-module-passive</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/pir-motion-sensor</loc>
+    <loc>https://tinkro.in/product/plastic-fan-blade-for-dc-motor</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -836,6 +1286,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/pressure-sensor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/pwm-adjustable-dc-motor-speed-controller-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/qtr-8rc-reflectance-sensor-array-8-channel-line-following-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -846,12 +1306,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/rain-sensor-module</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tinkro.in/product/raspberry-pi-4-model-b-with-1gb-ram</loc>
+    <loc>https://tinkro.in/product/raspberry-pi-cooling-fan</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -871,7 +1326,22 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/relay-module-ir-obstacle-sensor-combo-2-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/rgb-led-3-pin</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/ribbon-cable-multi-strand-cable-1-meter</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/robot-car-wheel-65mm-yellow-rubber-tyre-for-bo-motor-set-of-4</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -886,12 +1356,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/robotics-wheel</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/rocker-switch-on-off</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://tinkro.in/product/round-push-rocker-switch-3a-250v</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/rs-555-brushed-dc-motor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/rs-775-brushed-dc-motor</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/rubber-robot-wheel-with-plastic-hub</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -911,7 +1401,17 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/sg90-micro-servo-motor-hc-sr04-ultrasonic-sensor-combo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/sg90-micro-servo-motor-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/sg90-micro-servo-motor-pack-of-2-with-servo-tester-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -931,7 +1431,27 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/sg90-servo-motor-pack-of-5-pca9685-servo-driver-combo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/sim800l-gsm-gprs-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/slide-switch</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/smart-blind-stick-kit-arduino-based-obstacle-detection-walking-aid</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/smart-dustbin-kit-arduino-based-automatic-lid-project</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -947,6 +1467,11 @@
   </url>
   <url>
     <loc>https://tinkro.in/product/solder-wire-60-40-tin-lead-1-0mm-rosin-core</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/soldering-paste-flux</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -971,6 +1496,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/tb6612fng-dual-motor-driver-module</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/tcrt5000-infrared-obstacle-avoidance-sensor-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -991,6 +1521,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/tie-pin-connector-set</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/tinkro-science-project-kit</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -1001,17 +1536,32 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://tinkro.in/product/toggle-switch</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://tinkro.in/product/tp4056-li-ion-charging-module</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/tp4056-type-c-lithium-battery-charging-module</loc>
+    <loc>https://tinkro.in/product/tp4056-type-c-li-ion-charging-module-with-protection-pack-of-5</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tinkro.in/product/ultrasonic-sensor-hc-sr04</loc>
+    <loc>https://tinkro.in/product/traffic-light-led-module-pack-of-2</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/traffic-light-led-module-pack-of-4</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://tinkro.in/product/traffic-light-led-module-pack-of-5</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -1022,11 +1572,6 @@
   </url>
   <url>
     <loc>https://tinkro.in/product/universal-18650-16340-14500-li-ion-battery-charger-eu-plug</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tinkro.in/product/usb-programming-cable-for-arduino-uno</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

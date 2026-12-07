@@ -33,6 +33,8 @@ function productImage(name: string, image?: string): string {
 }
 
 function formatDate(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Date pending";
   return new Date(iso).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -97,7 +99,20 @@ function OrderCard({ order, expanded, onToggle, onCancel, cancellingOrderId }: O
       className={`rounded-2xl bg-white/5 border transition-colors duration-200 overflow-hidden ${expanded ? "border-orange-500/40" : "border-white/10 hover:border-white/20"}`}
     >
       {/* Header row */}
-      <div className="flex flex-wrap items-center gap-4 p-5">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onToggle();
+          }
+        }}
+        aria-expanded={expanded}
+        aria-label={`${expanded ? "Hide" : "View"} order ${order.id}`}
+        className="flex flex-wrap items-center gap-4 p-5 cursor-pointer focus-visible:outline-none focus-visible:bg-white/10"
+      >
         <img
           src={img}
           alt={`${firstItem?.name ?? "Product"} from Tinkro`}
@@ -132,7 +147,10 @@ function OrderCard({ order, expanded, onToggle, onCancel, cancellingOrderId }: O
           <button
             type="button"
             data-ocid={`order-download-invoice-${order.id}`}
-            onClick={() => generateInvoicePdf(order)}
+            onClick={(event) => {
+              event.stopPropagation();
+              generateInvoicePdf(order);
+            }}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs hover:bg-white/20 transition-colors"
           >
             Invoice
@@ -140,7 +158,10 @@ function OrderCard({ order, expanded, onToggle, onCancel, cancellingOrderId }: O
           <button
             type="button"
             data-ocid={`order-view-details-${order.id}`}
-            onClick={onToggle}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggle();
+            }}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 text-slate-300 text-xs hover:bg-white/20 transition-colors"
           >
             {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -194,6 +215,25 @@ function OrderCard({ order, expanded, onToggle, onCancel, cancellingOrderId }: O
                     {order.address.name}, {order.address.line1},{" "}
                     {order.address.city} – {order.address.pincode}
                   </p>
+                </div>
+              )}
+
+              {order.paymentGateway === "cod" && (order.codAdvanceAmount ?? 0) > 0 && (
+                <div className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-slate-300 space-y-1">
+                  <p>
+                    COD advance paid: {formatPrice(order.codAdvanceAmount ?? 0)} ·
+                    balance due at delivery:{" "}
+                    {formatPrice(Math.max(0, order.total - (order.codAdvanceAmount ?? 0)))}
+                  </p>
+                  <p>
+                    Advance refunds are manually processed for cancellations before shipment.
+                    The advance is non-refundable after shipment.
+                  </p>
+                  {order.status === "cancelled" && (order.codAdvanceRefundStatus || order.codAdvanceAmount) && (
+                    <p className="capitalize">
+                      Refund status: {(order.codAdvanceRefundStatus ?? "pending").replace("_", " ")}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -274,12 +314,20 @@ export function DashboardOrders() {
       setLoading(false);
       return;
     }
-    const unsub = subscribeToUserOrders(user.uid, (data) => {
-      setOrders(data);
-      setLoading(false);
-    });
+    const unsub = subscribeToUserOrders(
+      user.uid,
+      (data) => {
+        setOrders(data);
+        setLoading(false);
+      },
+      () => {
+        setOrders([]);
+        setLoading(false);
+        addToast("Unable to load your order history. Please try again later.", "error");
+      },
+    );
     return unsub;
-  }, [user?.uid]);
+  }, [addToast, user?.uid]);
 
   const filtered = filterOrders(orders, activeFilter);
 

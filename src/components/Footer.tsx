@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { SiFacebook, SiInstagram, SiYoutube } from "react-icons/si";
+import { Mail, MapPin, Phone } from "lucide-react";
+import { FaLinkedinIn } from "react-icons/fa";
+import {
+  SiFacebook,
+  SiInstagram,
+  SiWhatsapp,
+  SiYoutube,
+} from "react-icons/si";
 
 type FooterLinkItem = { label: string; to?: string; href?: string };
 
@@ -36,10 +42,36 @@ const footerLinks: Record<string, FooterLinkItem[]> = {
 };
 
 const socialLinks = [
-  { icon: SiInstagram, href: "https://www.instagram.com/tinkrokits?igsh=bmV4bmgzMHg0cjB5", label: "Instagram" },
-  { icon: SiYoutube, href: "https://youtube.com/@tinkro?si=DqOVZXisKa4mbAxN", label: "YouTube" },
-  { icon: Linkedin, href: "https://www.linkedin.com/company/tinkrokits/", label: "LinkedIn" },
-  { icon: SiFacebook, href: "https://www.facebook.com/profile.php?id=61581192200900", label: "Facebook" },
+  {
+    icon: SiInstagram,
+    href: "https://www.instagram.com/tinkrokits?igsh=bmV4bmgzMHg0cjB5",
+    label: "Instagram",
+    bg: "#E4405F",
+  },
+  {
+    icon: SiYoutube,
+    href: "https://youtube.com/@tinkro?si=DqOVZXisKa4mbAxN",
+    label: "YouTube",
+    bg: "#FF0000",
+  },
+  {
+    icon: FaLinkedinIn,
+    href: "https://www.linkedin.com/company/tinkrokits/",
+    label: "LinkedIn",
+    bg: "#0A66C2",
+  },
+  {
+    icon: SiFacebook,
+    href: "https://www.facebook.com/profile.php?id=61581192200900",
+    label: "Facebook",
+    bg: "#1877F2",
+  },
+  {
+    icon: SiWhatsapp,
+    href: "https://wa.me/919644525429",
+    label: "WhatsApp",
+    bg: "#25D366",
+  },
 ];
 
 
@@ -77,44 +109,19 @@ export function Footer() {
               support.
             </p>
             <div className="flex items-center gap-3">
-              {socialLinks.map(({ icon: Icon, href, label }) => (
+              {socialLinks.map(({ icon: Icon, href, label, bg }) => (
                 <a
                   key={label}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center transition-all duration-200 text-muted-foreground"
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLElement).style.background =
-                      "#2E6DA4";
-                    (e.currentTarget as HTMLElement).style.color = "white";
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLElement).style.background = "";
-                    (e.currentTarget as HTMLElement).style.color = "";
-                  }}
+                  className="w-10 h-10 flex items-center justify-center transition-transform duration-200 hover:-translate-y-0.5"
+                  style={{ color: bg }}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-[18px] h-[18px]" />
                 </a>
               ))}
-              <a
-                href="https://wa.me/919644525429"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="WhatsApp"
-                className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center transition-all duration-200 text-muted-foreground"
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = "#3BBFBF";
-                  (e.currentTarget as HTMLElement).style.color = "white";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = "";
-                  (e.currentTarget as HTMLElement).style.color = "";
-                }}
-              >
-                <MessageCircle className="w-4 h-4" />
-              </a>
             </div>
             <div className="space-y-2 pt-1">
               <a
@@ -128,7 +135,7 @@ export function Footer() {
                 hello@tinkro.in
               </a>
               <a
-                href="tel:+9196445254299"
+                href="tel:+919644525429"
                 className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Phone

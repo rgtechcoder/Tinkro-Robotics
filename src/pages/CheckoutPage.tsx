@@ -18,7 +18,7 @@ import {
 } from "@/lib/orderService";
 import { subscribeToCheckoutSettings } from "@/lib/adminService";
 import { getUserAddresses, saveAddress } from "@/lib/addressService";
-import { useCoupons } from "@/lib/publicDataService";
+import { useCoupons, useProducts } from "@/lib/publicDataService";
 import {
   createCashfreeOrder,
   loadCashfree,
@@ -26,6 +26,11 @@ import {
   verifyCashfreePayment,
 } from "@/lib/cashfree";
 import { useCartStore } from "@/store/cartStore";
+import {
+  COD_ADVANCE_MINIMUM,
+  getCodAdvanceAmount,
+  getMinimumOrderQuantity,
+} from "@/lib/commerce";
 import type { Address, Order } from "@/types";
 import type { AdminCoupon, AdminShippingRule } from "@/types/admin";
 import type { CashfreeCheckoutResult } from "@/types/cashfree";
@@ -63,7 +68,6 @@ function fadeSlideProps(i: number) {
     transition: { delay: i * 0.08, duration: 0.45, ease: "easeOut" as const },
   };
 }
-
 type FormState = Omit<Address, "id" | "isDefault">;
 const emptyForm: FormState = {
   name: "",
@@ -118,6 +122,7 @@ export function CheckoutPage() {
   const { items, total, updateQty, removeItem, clearCart } = useCartStore();
   const navigate = useNavigate();
   const { coupons, loading: couponsLoading } = useCoupons();
+  const { products } = useProducts();
   const { user, isLoading: authLoading } = useUserAuth();
 
   useEffect(() => {
@@ -374,6 +379,23 @@ export function CheckoutPage() {
   }, [orderBase, shippingRules]);
 
   const grandTotal = Math.max(0, orderBase + shippingCost);
+  const codAdvanceAmount =
+    paymentMethod === "cod" ? getCodAdvanceAmount(grandTotal) : grandTotal;
+
+  useEffect(() => {
+    for (const item of items) {
+      const currentProduct = products.find((product) => product.id === item.productId);
+      const minimum = getMinimumOrderQuantity(
+        currentProduct?.minOrderQty ?? item.minOrderQty,
+      );
+      if (
+        minimum > getMinimumOrderQuantity(item.minOrderQty) ||
+        item.quantity < minimum
+      ) {
+        updateQty(item.productId, item.quantity, minimum);
+      }
+    }
+  }, [items, products, updateQty]);
 
   function getLastOrderDate() {
     if (orders.length === 0) return null;
@@ -572,6 +594,14 @@ export function CheckoutPage() {
       toast.error("Cash on Delivery is temporarily unavailable. Please choose online payment.");
       return;
     }
+    if (paymentMethod === "cod" && grandTotal < COD_ADVANCE_MINIMUM) {
+      toast.error("COD requires an order total of at least ₹100. Please choose online payment.");
+      return;
+    }
+    if (paymentMethod === "cod" && codAdvanceAmount <= 0) {
+      toast.error("COD orders require a payable advance. Please choose online payment or update your cart.");
+      return;
+    }
     if (alternateEmail.trim()) {
       const ok = await validateAlternateEmail();
       if (!ok) {
@@ -585,55 +615,6 @@ export function CheckoutPage() {
     setIsPlacing(true);
 
     try {
-      if (paymentMethod === "cod") {
-        setIsPlacing(false);
-        setIsProcessing(true);
-
-        await persistNewAddressIfNeeded();
-
-        const alt = alternateEmail.trim();
-        const useAlt =
-          alt && user.email && alt.toLowerCase() !== user.email.toLowerCase();
-        const customerEmail = useAlt ? alt : user.email ?? undefined;
-        const customerName = user.displayName ?? address.name;
-
-        const orderData: SaveOrderData = {
-          userId: user.uid,
-          customerEmail,
-          customerName,
-          items,
-          address: { ...address, id: crypto.randomUUID(), isDefault: false },
-          subtotal: total,
-          discount,
-          shippingCharge: shippingCost,
-          shippingRuleId: shippingRule?.id ?? null,
-          shippingRuleName: shippingRule?.name ?? null,
-          total: grandTotal,
-          coupon: appliedCoupon?.code ?? null,
-          couponCode: appliedCoupon?.code ?? null,
-          couponId: appliedCoupon?.id ?? null,
-          status: "placed" as const,
-          paymentGateway: "cod" as const,
-          estimatedDelivery:
-            shippingRule?.estimatedDaysMax
-              ? `${shippingRule.estimatedDays}-${shippingRule.estimatedDaysMax} business days`
-              : shippingRule?.estimatedDays
-                ? `${shippingRule.estimatedDays} business days`
-                : "5-7 business days",
-          trackingId: null,
-        };
-        if (appliedCoupon) {
-          orderData.couponDiscount = discount;
-        }
-        const docId = await saveOrder(orderData);
-
-        clearCart();
-        void docId;
-        window.location.assign(`/order-success?orderId=${docId}`);
-        await navigate({ to: "/order-success", search: { orderId: docId } });
-        return;
-      }
-
       const loaded = await loadCashfree();
       if (!loaded) {
         toast.error(
@@ -656,7 +637,7 @@ export function CheckoutPage() {
       await persistNewAddressIfNeeded();
 
       const { orderId, paymentSessionId } = await createCashfreeOrder({
-        amount: grandTotal,
+        amount: codAdvanceAmount,
         currency: "INR",
         customer: {
           id: user.uid,
@@ -664,9 +645,13 @@ export function CheckoutPage() {
           email: customerEmail,
           phone: address.phone,
         },
-        orderNote: `Order for ${items.length} item${items.length !== 1 ? "s" : ""}`,
+        orderNote:
+          paymentMethod === "cod"
+            ? `COD advance for ${items.length} item${items.length !== 1 ? "s" : ""}`
+            : `Order for ${items.length} item${items.length !== 1 ? "s" : ""}`,
         orderMeta: {
           source: "web",
+          paymentMethod,
         },
       });
 
@@ -711,10 +696,17 @@ export function CheckoutPage() {
         couponCode: appliedCoupon?.code ?? null,
         couponId: appliedCoupon?.id ?? null,
         status: "placed" as const,
-        paymentGateway: "cashfree" as const,
+        paymentGateway: paymentMethod === "cod" ? "cod" as const : "cashfree" as const,
         cashfreeOrderId: orderId,
         cashfreePaymentId: verification.paymentId ?? null,
         cashfreeCfOrderId: verification.cfOrderId ?? null,
+        paidAmount: codAdvanceAmount,
+        ...(paymentMethod === "cod"
+          ? {
+              codAdvanceAmount,
+              codAdvanceRefundStatus: "not_required" as const,
+            }
+          : {}),
         estimatedDelivery:
           shippingRule?.estimatedDaysMax
             ? `${shippingRule.estimatedDays}-${shippingRule.estimatedDaysMax} business days`
@@ -931,6 +923,11 @@ export function CheckoutPage() {
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">
                         ₹{item.price.toLocaleString("en-IN")} × {item.quantity}
                       </p>
+                      {getMinimumOrderQuantity(item.minOrderQty) > 1 && (
+                        <p className="text-xs text-primary mt-1">
+                          Minimum order: {getMinimumOrderQuantity(item.minOrderQty)}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
@@ -940,7 +937,8 @@ export function CheckoutPage() {
                           onClick={() =>
                             updateQty(item.productId, item.quantity - 1)
                           }
-                          className="w-7 h-7 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/10 transition-smooth flex items-center justify-center"
+                          disabled={item.quantity <= getMinimumOrderQuantity(item.minOrderQty)}
+                          className="w-7 h-7 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/10 transition-smooth flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Decrease quantity"
                           data-ocid={`qty-decrease-${item.productId}`}
                         >
@@ -1354,18 +1352,24 @@ export function CheckoutPage() {
 
                 <button
                   type="button"
-                  onClick={() => codEnabled && setPaymentMethod("cod")}
-                  disabled={!codEnabled}
+                  onClick={() =>
+                    codEnabled &&
+                    grandTotal >= COD_ADVANCE_MINIMUM &&
+                    setPaymentMethod("cod")
+                  }
+                  disabled={!codEnabled || grandTotal < COD_ADVANCE_MINIMUM}
                   title={
                     !codEnabled
                       ? "Cash on Delivery is temporarily unavailable. Please choose online payment now."
+                      : grandTotal < COD_ADVANCE_MINIMUM
+                        ? "COD is available for order totals of ₹100 or more."
                       : "Pay with Cash on Delivery"
                   }
                   className={`rounded-2xl border px-4 py-4 text-left transition-smooth ${
                     paymentMethod === "cod"
                       ? "border-primary/60 bg-primary/5"
                       : "border-border hover:border-primary/30"
-                  } ${!codEnabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                  } ${!codEnabled || grandTotal < COD_ADVANCE_MINIMUM ? "opacity-50 cursor-not-allowed" : ""}`}
                   data-ocid="payment-method-cod"
                 >
                   <div className="flex items-center gap-3">
@@ -1377,7 +1381,7 @@ export function CheckoutPage() {
                         Cash on Delivery (COD)
                       </p>
                       <p className="text-xs text-foreground/70 mt-0.5">
-                        Pay when you receive your order
+                        Pay the balance at delivery after the required advance
                       </p>
                     </div>
                   </div>
@@ -1421,10 +1425,24 @@ export function CheckoutPage() {
                 </div>
               )}
 
-              {paymentMethod === "cashfree" && (
-                <div className="rounded-2xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
-                  COD orders are confirmed instantly and shipped as per delivery
-                  rules. Please keep the exact amount ready at the time of delivery.
+              {paymentMethod === "cod" && grandTotal < COD_ADVANCE_MINIMUM && (
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs text-amber-700 dark:text-amber-300">
+                  COD is available only for order totals of ₹100 or more. Choose online payment to continue.
+                </div>
+              )}
+              {paymentMethod === "cod" && grandTotal >= COD_ADVANCE_MINIMUM && (
+                <div className="rounded-2xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground space-y-1">
+                  <p>
+                    Pay ₹{codAdvanceAmount.toLocaleString("en-IN")} now as a COD
+                    advance (50% of the order total, minimum ₹100). The remaining
+                    ₹{Math.max(0, grandTotal - codAdvanceAmount).toLocaleString("en-IN")}{" "}
+                    is due at delivery.
+                  </p>
+                  <p>
+                    The advance is refundable if you cancel before shipment.
+                    Once shipped, it is non-refundable. Refunds are processed
+                    manually by Tinkro.
+                  </p>
                 </div>
               )}
             </div>
@@ -1598,7 +1616,7 @@ export function CheckoutPage() {
                 <span className="flex items-center gap-2">
                   <Shield className="w-4 h-4" />
                   {paymentMethod === "cod"
-                    ? `Order Now · ₹${grandTotal.toLocaleString("en-IN")}`
+                    ? `Pay ₹${codAdvanceAmount.toLocaleString("en-IN")} Advance & Place COD`
                     : `Pay Now · ₹${grandTotal.toLocaleString("en-IN")}`}
                   <ChevronRight className="w-4 h-4" />
                 </span>

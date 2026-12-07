@@ -1,4 +1,5 @@
 import type { CartItem } from "@/types";
+import { getMinimumOrderQuantity, normalizeOrderQuantity } from "@/lib/commerce";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -17,12 +18,13 @@ interface CartState {
       | "variantId"
       | "variantLabel"
       | "packQty"
+      | "minOrderQty"
     >,
     qty: number,
   ) => void;
   removeItem: (productId: string) => void;
   decrementItem: (productId: string, variantId?: string) => void;
-  updateQty: (productId: string, qty: number) => void;
+  updateQty: (productId: string, qty: number, minOrderQty?: number) => void;
   clearCart: () => void;
 }
 
@@ -41,7 +43,8 @@ export const useCartStore = create<CartState>()(
       itemCount: 0,
 
       addItem: (product, qty) => {
-            set((state) => {
+        set((state) => {
+              const minimum = getMinimumOrderQuantity(product.minOrderQty);
               // Match existing by productId + variantId (if provided) so different pack variants are separate cart lines
               const existing = state.items.find((i) => {
                 if (product.variantId) {
@@ -52,12 +55,23 @@ export const useCartStore = create<CartState>()(
               const updatedItems = existing
                 ? state.items.map((i) =>
                     (i.productId === product.productId && (product.variantId ? i.variantId === product.variantId : !i.variantId))
-                      ? { ...i, quantity: i.quantity + qty }
+                      ? {
+                          ...i,
+                          minOrderQty: minimum,
+                          quantity: normalizeOrderQuantity(i.quantity + qty, minimum),
+                        }
                       : i,
                   )
-                : [...state.items, { ...product, quantity: qty } as any];
+                : [
+                    ...state.items,
+                    {
+                      ...product,
+                      minOrderQty: minimum,
+                      quantity: normalizeOrderQuantity(qty, minimum),
+                    },
+                  ];
               return { items: updatedItems, ...computeDerived(updatedItems) };
-            });
+        });
       },
 
       removeItem: (productId) => {
@@ -77,7 +91,15 @@ export const useCartStore = create<CartState>()(
           const updatedItems = state.items
             .map((item) =>
               matchesItem(item)
-                ? { ...item, quantity: item.quantity - 1 }
+                ? item.quantity <= 1
+                  ? { ...item, quantity: 0 }
+                  : {
+                      ...item,
+                      quantity: normalizeOrderQuantity(
+                        item.quantity - 1,
+                        item.minOrderQty,
+                      ),
+                    }
                 : item,
             )
             .filter((item) => item.quantity > 0);
@@ -85,13 +107,24 @@ export const useCartStore = create<CartState>()(
         });
       },
 
-      updateQty: (productId, qty) => {
+      updateQty: (productId, qty, minOrderQty) => {
         set((state) => {
           const updatedItems =
             qty <= 0
               ? state.items.filter((i) => i.productId !== productId)
               : state.items.map((i) =>
-                  i.productId === productId ? { ...i, quantity: qty } : i,
+                  i.productId === productId
+                    ? {
+                        ...i,
+                        ...(minOrderQty !== undefined
+                          ? { minOrderQty: getMinimumOrderQuantity(minOrderQty) }
+                          : {}),
+                        quantity: normalizeOrderQuantity(
+                          qty,
+                          minOrderQty ?? i.minOrderQty,
+                        ),
+                      }
+                    : i,
                 );
           return { items: updatedItems, ...computeDerived(updatedItems) };
         });

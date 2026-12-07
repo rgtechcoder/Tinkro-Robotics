@@ -1,12 +1,16 @@
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect } from "react";
-import { useRouter, useRouterState } from "@tanstack/react-router";
-import { Footer } from "./Footer";
-import { Navbar } from "./Navbar";
 import { BannerTicker } from "./BannerTicker";
-import { PopupBanners } from "./PopupBanners";
+import { CompareBar } from "./CompareBar";
+import { Footer } from "./Footer";
+import { MobileStickyBar } from "./MobileStickyBar";
+import { Navbar } from "./Navbar";
 import { PWAInstallBanner } from "./PWAInstallBanner";
+import { PopupBanners } from "./PopupBanners";
 import { ToastContainer, useToast } from "./Toast";
+import { WhatsAppFloatingButton } from "./WhatsAppFloatingButton";
+import { WishlistSync } from "./WishlistSync";
 
 interface ToastContextValue {
   addToast: (message: string, type?: "success" | "error" | "info") => void;
@@ -30,6 +34,18 @@ export function Layout({ children }: LayoutProps) {
   const isAdminRoute = location.pathname.startsWith("/admin");
   const showPublicChrome = !isDashboardRoute && !isAdminRoute;
   const isHomeRoute = location.pathname === "/";
+  const showStickyBar = showPublicChrome && location.pathname === "/products";
+
+  useEffect(() => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (manifest) {
+      manifest.href = isAdminRoute ? "/admin-manifest.json" : "/manifest.json";
+    }
+    const appleTitle = document.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-title"]',
+    );
+    if (appleTitle) appleTitle.content = isAdminRoute ? "Tinkro Admin" : "Tinkro";
+  }, [isAdminRoute]);
 
   // Scroll to top on every route change (by location)
   useEffect(() => {
@@ -55,9 +71,13 @@ export function Layout({ children }: LayoutProps) {
           {children}
         </main>
         {!isDashboardRoute && !isAdminRoute && <Footer />}
+        {showStickyBar && <MobileStickyBar />}
+        {showPublicChrome && <WhatsAppFloatingButton aboveMobileBar={showStickyBar} />}
         <ToastContainer toasts={toasts} onDismiss={dismiss} />
         {showPublicChrome && <PopupBanners />}
-        <PWAInstallBanner />
+        {showPublicChrome && <PWAInstallBanner />}
+        {showPublicChrome && <CompareBar />}
+        <WishlistSync />
       </div>
     </ToastContext.Provider>
   );

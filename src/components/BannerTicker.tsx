@@ -7,7 +7,13 @@ export function BannerTicker() {
 
   const activeLines = useMemo(() => {
     return banners
-      .filter((b) => b.isActive && b.type === "banner")
+      .filter(
+        (b) =>
+          b.isActive &&
+          b.type === "banner" &&
+          !b.imageUrl &&
+          !b.videoUrl,
+      )
       .map((b) => ({
         id: b.id,
         title: b.title?.trim(),

@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  deleteUserRecord,
   getUserOrders,
   sendPromoEmail,
   subscribeToUsers,
@@ -46,6 +47,7 @@ import {
   Send,
   ShoppingBag,
   TrendingUp,
+  Trash2,
   User,
   Users,
   X,
@@ -403,6 +405,11 @@ export default function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [selectedUids, setSelectedUids] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const [selectedUser, setSelectedUser] = useState<AdminUserRecord | null>(
     null,
@@ -443,7 +450,27 @@ export default function AdminUsersPage() {
 
   // Filtered list
   const filtered = useMemo(() => {
-    return users.filter((u) => {
+    const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toMsVal = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+    const ts = (v: unknown): number => {
+      if (!v) return 0;
+      if (typeof v === "object") {
+        const o = v as {
+          toMillis?: () => number;
+          toDate?: () => Date;
+          seconds?: number;
+          _seconds?: number;
+        };
+        if (typeof o.toMillis === "function") return o.toMillis();
+        if (typeof o.toDate === "function") return o.toDate().getTime();
+        const s = o.seconds ?? o._seconds;
+        if (typeof s === "number") return s * 1000;
+        if (v instanceof Date) return v.getTime();
+      }
+      const t = new Date(v as string | number).getTime();
+      return Number.isNaN(t) ? 0 : t;
+    };
+    const list = users.filter((u) => {
       const matchesSearch =
         !search ||
         (u.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
@@ -452,9 +479,71 @@ export default function AdminUsersPage() {
         statusFilter === "all" ||
         (statusFilter === "active" && u.isActive) ||
         (statusFilter === "inactive" && !u.isActive);
-      return matchesSearch && matchesStatus;
+      const created = ts(u.createdAt);
+      const matchesDate =
+        (fromMs === null || created >= fromMs) &&
+        (toMsVal === null || created <= toMsVal);
+      return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [users, search, statusFilter]);
+    return list.sort((a, b) =>
+      sortDir === "desc"
+        ? ts(b.createdAt) - ts(a.createdAt)
+        : ts(a.createdAt) - ts(b.createdAt),
+    );
+  }, [users, search, statusFilter, dateFrom, dateTo, sortDir]);
+
+  const allSelected =
+    filtered.length > 0 && filtered.every((u) => selectedUids.has(u.uid));
+
+  const toggleSelect = useCallback((uid: string) => {
+    setSelectedUids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = () => {
+    setSelectedUids(
+      allSelected ? new Set() : new Set(filtered.map((u) => u.uid)),
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = [...selectedUids];
+    if (ids.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete ${ids.length} selected user(s) permanently? This cannot be undone.`,
+      )
+    )
+      return;
+    setBulkDeleting(true);
+    const results = await Promise.allSettled(
+      ids.map((id) => deleteUserRecord(id)),
+    );
+    const failed = results.filter((r) => r.status === "rejected").length;
+    setSelectedUids(new Set());
+    setBulkDeleting(false);
+    if (failed) toast.error(`${failed} user(s) could not be deleted`);
+    else toast.success(`${ids.length} user(s) deleted`);
+  };
+
+  const handleDeleteUser = useCallback(async (user: AdminUserRecord) => {
+    if (
+      !window.confirm(
+        `Delete user ${user.email} permanently? This cannot be undone.`,
+      )
+    )
+      return;
+    try {
+      await deleteUserRecord(user.uid);
+      toast.success("User deleted");
+    } catch {
+      toast.error("Failed to delete user");
+    }
+  }, []);
 
   const handleViewDetails = useCallback((user: AdminUserRecord) => {
     setSelectedUser(user);
@@ -644,6 +733,69 @@ export default function AdminUsersPage() {
               <SelectItem value="inactive">Inactive</SelectItem>
             </SelectContent>
           </Select>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            title="Joined from"
+            aria-label="Joined from"
+            className="h-10 rounded-md px-2 text-sm bg-card border border-border/60 text-foreground"
+          />
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            title="Joined to"
+            aria-label="Joined to"
+            className="h-10 rounded-md px-2 text-sm bg-card border border-border/60 text-foreground"
+          />
+          <select
+            value={sortDir}
+            onChange={(e) => setSortDir(e.target.value as "desc" | "asc")}
+            className="h-10 rounded-md px-2 text-sm bg-card border border-border/60 text-foreground"
+            aria-label="Sort by joined date"
+          >
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+          </select>
+          {(dateFrom || dateTo) && (
+            <Button
+              variant="outline"
+              className="border-border/60"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+              }}
+            >
+              Clear dates
+            </Button>
+          )}
+        </div>
+
+        {/* Bulk selection bar */}
+        <div className="flex items-center gap-3 text-sm">
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={toggleSelectAll}
+            />
+            Select all ({filtered.length})
+          </label>
+          {selectedUids.size > 0 && (
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+              data-ocid="users-bulk-delete"
+            >
+              <Trash2 size={13} className="mr-1.5" />
+              {bulkDeleting
+                ? "Deleting…"
+                : `Delete selected (${selectedUids.size})`}
+            </Button>
+          )}
         </div>
 
         {/* Users Table */}
@@ -699,6 +851,12 @@ export default function AdminUsersPage() {
                 >
                   {/* User identity */}
                   <div className="flex items-center gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedUids.has(user.uid)}
+                      onChange={() => toggleSelect(user.uid)}
+                      aria-label={`Select ${user.email}`}
+                    />
                     <UserAvatar user={user} />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">
@@ -776,6 +934,16 @@ export default function AdminUsersPage() {
                   >
                     <User size={12} className="mr-1" />
                     Details
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs h-8 border-destructive/40 text-destructive hover:bg-destructive/10 justify-self-end"
+                    onClick={() => void handleDeleteUser(user)}
+                    data-ocid={`user-delete-${user.uid}`}
+                    aria-label="Delete user"
+                  >
+                    <Trash2 size={12} />
                   </Button>
                 </motion.div>
               ))}

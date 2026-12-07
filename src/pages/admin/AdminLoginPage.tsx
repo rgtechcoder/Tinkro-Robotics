@@ -1,4 +1,5 @@
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { AdminInstallHelp } from "@/components/admin/AdminInstallHelp";
 import { auth } from "@/lib/firebase";
 import { useRouter } from "@tanstack/react-router";
 import {
@@ -170,6 +171,10 @@ export default function AdminLoginPage() {
             >
               Sign in to manage Tinkro Robotics
             </p>
+          </div>
+
+          <div className="mb-5">
+            <AdminInstallHelp />
           </div>
 
           {/* Firebase not configured — show setup instructions panel */}

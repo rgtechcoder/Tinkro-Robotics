@@ -1,4 +1,5 @@
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { AdminInstallHelp } from "@/components/admin/AdminInstallHelp";
 import {
   disableAdminPushNotifications,
   enableAdminPushNotifications,
@@ -8,8 +9,12 @@ import { useAdminStore } from "@/store/adminStore";
 import type { AdminOrder } from "@/types/admin";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
+  Award,
+  BarChart3,
   Bell,
   BellRing,
+  ChevronDown,
+  ChevronRight,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -21,6 +26,8 @@ import {
   LogOut,
   Mail,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Package,
   Send,
   ShoppingCart,
@@ -106,6 +113,18 @@ const CORE_NAV: NavItem[] = [
     path: "/admin/lab-setup",
   },
   {
+    id: "certificates",
+    label: "Certificates",
+    icon: <Award size={18} />,
+    path: "/admin/certificates",
+  },
+  {
+    id: "analytics",
+    label: "Analytics",
+    icon: <BarChart3 size={18} />,
+    path: "/admin/analytics",
+  },
+  {
     id: "coupons",
     label: "Coupons",
     icon: <Ticket size={18} />,
@@ -181,6 +200,8 @@ interface AdminLayoutProps {
 
 export function AdminLayout({ children }: AdminLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [coreModulesOpen, setCoreModulesOpen] = useState(true);
   const [orderAlertsEnabled, setOrderAlertsEnabled] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -347,89 +368,112 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       }}
     >
       {/* Logo + Admin Badge */}
-      <div className="px-5 py-5 border-b border-white/5">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden bg-white"
-            style={{
-              boxShadow: "0 0 0 1px oklch(0.20 0.03 243 / 0.6)",
-            }}
-          >
-            <img
-              src="/tinkro-favicon.png"
-              alt="Tinkro"
-              className="h-full w-full object-contain p-1"
-            />
-          </div>
-          <div>
-            <span className="text-sm font-bold text-white tracking-wide">
-              Tinkro
-            </span>
-            <span
-              className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded"
+      <div className="px-4 py-4 border-b border-white/5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden bg-white"
               style={{
-                background: "oklch(0.71 0.17 48 / 0.2)",
-                color: "oklch(0.88 0.12 48)",
-                border: "1px solid oklch(0.71 0.17 48 / 0.3)",
+                boxShadow: "0 0 0 1px oklch(0.20 0.03 243 / 0.6)",
               }}
             >
-              ADMIN
-            </span>
+              <img
+                src="/tinkro-favicon.png"
+                alt="Tinkro"
+                className="h-full w-full object-contain p-1"
+              />
+            </div>
+            <div className="truncate">
+              <span className="text-sm font-bold text-white tracking-wide">
+                Tinkro
+              </span>
+              <span
+                className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                style={{
+                  background: "oklch(0.71 0.17 48 / 0.2)",
+                  color: "oklch(0.88 0.12 48)",
+                  border: "1px solid oklch(0.71 0.17 48 / 0.3)",
+                }}
+              >
+                ADMIN
+              </span>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarHidden(true)}
+            aria-label="Collapse navigation panel"
+            data-ocid="admin-sidebar-hide"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-300/20 bg-gradient-to-br from-orange-400/15 via-orange-500/10 to-sky-400/10 text-orange-200 shadow-[0_0_16px_rgba(251,146,60,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300/45 hover:from-orange-400/25 hover:to-sky-400/20 hover:text-white hover:shadow-[0_0_20px_rgba(251,146,60,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300/70"
+          >
+            <PanelLeftClose size={17} />
+          </button>
         </div>
       </div>
 
       {/* Core Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-white/25">
-          Core Modules
-        </p>
-        {CORE_NAV.map((item) => {
-          const isActive = activeId === item.id;
-          return (
-            <Link
-              key={item.id}
-              to={item.path}
-              data-ocid={`admin-nav-${item.id}`}
-              onClick={() => setMobileOpen(false)}
-              className="relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group no-underline"
-              style={
-                isActive
-                  ? {
-                      background:
-                        "linear-gradient(135deg, oklch(0.71 0.17 48 / 0.18), oklch(0.76 0.16 72 / 0.10))",
-                      color: "oklch(0.90 0.10 48)",
-                      boxShadow: "0 0 14px oklch(0.71 0.17 48 / 0.12)",
-                    }
-                  : { color: "oklch(0.60 0.02 243)" }
-              }
-            >
-              {isActive && (
-                <motion.div
-                  layoutId="admin-active-bar"
-                  className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-full"
-                  style={{
-                    background:
-                      "linear-gradient(180deg, oklch(0.71 0.17 48), oklch(0.76 0.16 72))",
-                    boxShadow: "0 0 8px oklch(0.71 0.17 48 / 0.7)",
-                  }}
-                />
-              )}
-              {!isActive && (
-                <span
-                  className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                  style={{ background: "oklch(0.45 0.12 243 / 0.10)" }}
-                />
-              )}
-              <span
-                className={`relative z-10 transition-colors duration-200 ${isActive ? "text-orange-400" : "text-white/35 group-hover:text-white/65"}`}
-              >
-                {item.icon}
-              </span>
-              <span className="relative z-10">{item.label}</span>
-            </Link>
-          );
-        })}
+        <button
+          type="button"
+          onClick={() => setCoreModulesOpen((open) => !open)}
+          aria-expanded={coreModulesOpen}
+          aria-controls="admin-core-modules"
+          className="w-full flex items-center justify-between px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-white/35 hover:text-white/70 transition-colors"
+          data-ocid="admin-core-modules-toggle"
+        >
+          <span>Core Modules</span>
+          {coreModulesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        {coreModulesOpen && (
+          <div id="admin-core-modules">
+            {CORE_NAV.map((item) => {
+              const isActive = activeId === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  to={item.path}
+                  data-ocid={`admin-nav-${item.id}`}
+                  onClick={() => setMobileOpen(false)}
+                  className="relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group no-underline"
+                  style={
+                    isActive
+                      ? {
+                          background:
+                            "linear-gradient(135deg, oklch(0.71 0.17 48 / 0.18), oklch(0.76 0.16 72 / 0.10))",
+                          color: "oklch(0.90 0.10 48)",
+                          boxShadow: "0 0 14px oklch(0.71 0.17 48 / 0.12)",
+                        }
+                      : { color: "oklch(0.60 0.02 243)" }
+                  }
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="admin-active-bar"
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(180deg, oklch(0.71 0.17 48), oklch(0.76 0.16 72))",
+                        boxShadow: "0 0 8px oklch(0.71 0.17 48 / 0.7)",
+                      }}
+                    />
+                  )}
+                  {!isActive && (
+                    <span
+                      className="absolute inset-0 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                      style={{ background: "oklch(0.45 0.12 243 / 0.10)" }}
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 transition-colors duration-200 ${isActive ? "text-orange-400" : "text-white/35 group-hover:text-white/65"}`}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="relative z-10">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
         {FUTURE_NAV.length > 0 && (
           <>
@@ -454,6 +498,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
       {/* Admin user + Logout */}
       <div className="px-3 pb-4 pt-2 border-t border-white/5 space-y-1">
+        <AdminInstallHelp />
         {/* View Website — always accessible in sidebar footer */}
         <a
           href="/"
@@ -515,7 +560,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       }}
     >
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex flex-col shrink-0">
+      <aside
+        id="admin-sidebar"
+        className={sidebarHidden ? "hidden" : "hidden lg:flex flex-col shrink-0"}
+      >
         {sidebarContent}
       </aside>
 
@@ -567,6 +615,19 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           }}
         >
           <div className="flex items-center gap-3">
+            {sidebarHidden && (
+              <button
+                type="button"
+                onClick={() => setSidebarHidden(false)}
+                aria-expanded={false}
+                aria-controls="admin-sidebar"
+                aria-label="Expand navigation panel"
+                data-ocid="admin-sidebar-show"
+                className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-orange-300/20 bg-gradient-to-br from-orange-400/15 via-orange-500/10 to-sky-400/10 text-orange-200 shadow-[0_0_16px_rgba(251,146,60,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300/45 hover:from-orange-400/25 hover:to-sky-400/20 hover:text-white hover:shadow-[0_0_20px_rgba(251,146,60,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300/70"
+              >
+                <PanelLeftOpen size={17} />
+              </button>
+            )}
             {/* Mobile hamburger */}
             <button
               type="button"

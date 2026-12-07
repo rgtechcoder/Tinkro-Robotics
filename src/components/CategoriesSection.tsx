@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Package } from "lucide-react";
 import { motion } from "motion/react";
 import { memo, useState } from "react";
 import type { AdminCategory } from "../types/admin";
@@ -32,7 +32,7 @@ export const CategoriesSection = memo(function CategoriesSection({
   };
 
   return (
-    <section className="py-24 bg-background" id="categories">
+    <section className="py-14 sm:py-24 bg-background" id="categories">
       <div className="container max-w-7xl mx-auto px-4 sm:px-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -40,7 +40,7 @@ export const CategoriesSection = memo(function CategoriesSection({
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           layout={false}
-          className="text-center mb-16 space-y-4"
+          className="text-center mb-8 sm:mb-16 space-y-3 sm:space-y-4"
         >
           <p
             className="font-semibold text-sm tracking-widest uppercase"
@@ -48,7 +48,7 @@ export const CategoriesSection = memo(function CategoriesSection({
           >
             Collections
           </p>
-          <h2 className="font-display font-bold text-4xl lg:text-5xl text-foreground">
+          <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-foreground">
             Shop by{" "}
             <span
               style={{
@@ -92,7 +92,7 @@ export const CategoriesSection = memo(function CategoriesSection({
             className="text-center py-20 space-y-4"
             data-ocid="categories-empty-state"
           >
-            <div className="text-5xl mb-4">📦</div>
+            <Package className="w-10 h-10 mx-auto mb-4 text-muted-foreground" />
             <h3 className="font-display font-semibold text-xl text-foreground">
               Categories coming soon
             </h3>
@@ -106,7 +106,7 @@ export const CategoriesSection = memo(function CategoriesSection({
         {!loading && categories.length > 0 && (
           <>
             <div
-              className="flex gap-4 overflow-x-auto pb-2 hide-scrollbar"
+              className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 hide-scrollbar snap-x snap-mandatory sm:snap-none"
               style={{ WebkitOverflowScrolling: "touch" }}
             >
               {categories.map((cat, i) => (
@@ -122,7 +122,7 @@ export const CategoriesSection = memo(function CategoriesSection({
                   onMouseEnter={() => setHoveredId(cat.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => handleCategoryClick(cat.slug)}
-                  className="group flex flex-col items-center gap-3 p-4 min-w-[220px] max-w-[240px] rounded-2xl bg-card border border-border transition-all duration-300 text-center overflow-hidden"
+                  className="group flex flex-col items-center gap-3 p-3 sm:p-4 min-w-[150px] sm:min-w-[220px] max-w-[240px] snap-start rounded-2xl bg-card border border-border transition-all duration-300 text-center overflow-hidden"
                   style={{
                     borderColor:
                       hoveredId === cat.id ? "rgba(244,123,32,0.4)" : undefined,
@@ -139,9 +139,9 @@ export const CategoriesSection = memo(function CategoriesSection({
                       alt={cat.name}
                       loading="lazy"
                       decoding="async"
-                      width={120}
-                      height={120}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                      width={180}
+                      height={180}
+                      sizes="(max-width: 640px) 44vw, 180px"
                       className="w-full h-full transition-smooth"
                       style={{
                         objectFit: "cover",
@@ -162,14 +162,14 @@ export const CategoriesSection = memo(function CategoriesSection({
                   </div>
                   <div className="space-y-0.5 w-full">
                     <p
-                      className="font-display font-semibold text-sm leading-tight truncate transition-colors duration-200"
+                      className="font-display font-semibold text-sm leading-tight line-clamp-2 min-h-[2.25rem] transition-colors duration-200"
                       style={{
                         color: hoveredId === cat.id ? "#F47B20" : undefined,
                       }}
                     >
                       {cat.name}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground line-clamp-2">
                       {cat.productCount > 0
                         ? `${cat.productCount} items`
                         : cat.description}

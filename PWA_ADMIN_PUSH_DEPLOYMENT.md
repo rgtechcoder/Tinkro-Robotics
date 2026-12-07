@@ -53,7 +53,7 @@ If the owner cannot currently sign in, first make sure the owner's existing Fire
 
 ## Enable push on the phone
 
-1. Install/update the Tinkro PWA, open `/admin/login`, and sign in with an authorized admin account.
+1. After deploying the frontend, open `https://tinkro.in/admin/login` directly in the phone browser. On Android Chrome use the three-dot menu and choose **Install app** or **Add to Home screen**. On iPhone/iPad open the link in Safari, then use **Share → Add to Home Screen**. This installs the separate **Tinkro Admin** PWA; it still requires an authorized admin login. Installation does not use the Play Store or App Store.
 2. Tap **Enable alerts** and allow notifications. Repeat on each device/browser that should receive alerts.
 3. Place a small test order (COD or online) and confirm the notification opens the admin orders page when tapped.
 

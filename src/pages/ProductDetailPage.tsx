@@ -7,11 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   Check,
+  ArrowUpRight,
+  Download,
+  ExternalLink,
   FileText,
   GraduationCap,
   Heart,
   Info,
   Lightbulb,
+  Play,
   ShoppingCart,
   ShieldCheck,
   Truck,
@@ -19,10 +23,17 @@ import {
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToastContext } from "../components/Layout";
+import { ProductExtras } from "../components/ProductExtras";
+import { ProductPhotoReviews } from "../components/ProductPhotoReviews";
+import { RecentlyViewed } from "../components/RecentlyViewed";
+import { useRecentlyViewedStore } from "../store/recentlyViewedStore";
 import { SEO } from "../components/SEO";
 import { useCategories, useProductById, useProducts } from "../lib/publicDataService";
 import { absoluteUrl, normalizeSeoText, truncateSeoText } from "../lib/seo";
 import { getProductRouteParam, slugify } from "../lib/slug";
+import { getKitContents } from "../lib/kitContents";
+import { getManualDownloadUrl, getYouTubeWatchUrl } from "../lib/kitResources";
+import { getMinimumOrderQuantity } from "../lib/commerce";
 import { useCartStore } from "../store/cartStore";
 import { useWishlistStore } from "../store/wishlistStore";
 import type { ProductReview } from "../types";
@@ -315,13 +326,13 @@ function HeroSection({
   );
   const cartQuantity = cartItem?.quantity ?? 0;
 
-  function handleAddToCart() {
-    setIsAdding(true);
-    const itemPayload: Parameters<typeof addItem>[0] = {
+  function getCartItem(): Parameters<typeof addItem>[0] {
+    return {
       productId: product.id,
       name: product.name,
       image: heroImage,
       price: displayPrice,
+      minOrderQty: product.minOrderQty,
       ...(selectedVariant
         ? {
             variantId: selectedVariant.id,
@@ -330,8 +341,11 @@ function HeroSection({
           }
         : {}),
     };
+  }
 
-    addItem(itemPayload, 1);
+  function handleAddToCart() {
+    setIsAdding(true);
+    addItem(getCartItem(), 1);
     window.setTimeout(() => {
       setIsAdding(false);
       addToast(
@@ -339,6 +353,11 @@ function HeroSection({
         "success",
       );
     }, 400);
+  }
+
+  function handleBuyNow() {
+    addItem(getCartItem(), 1);
+    void navigate({ to: "/checkout" });
   }
 
   // Resolve category names from categoryIds or fall back to category string
@@ -634,7 +653,7 @@ function HeroSection({
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45 }}
-            className="flex items-center gap-3"
+            className="flex flex-wrap items-center gap-3"
           >
             <div className="flex items-baseline gap-3">
               <span className="text-3xl font-bold gradient-text-orange">
@@ -657,6 +676,11 @@ function HeroSection({
                 </span>
               )}
             </div>
+            {(product.minOrderQty ?? 1) > 1 && (
+              <p className="w-full text-sm text-white/65">
+                Minimum order quantity: {product.minOrderQty}
+              </p>
+            )}
             {/* Variant selector (pack options) */}
             {(product.variants ?? []).length > 0 && (
               <div className="flex items-center gap-2">
@@ -685,6 +709,7 @@ function HeroSection({
                   name: product.name,
                   image: heroImage,
                   price: product.price,
+                  minOrderQty: product.minOrderQty,
                 })
               }
               className={`w-10 h-10 rounded-full flex items-center justify-center border transition-smooth
@@ -755,6 +780,15 @@ function HeroSection({
                 <span>{isAdding ? "Adding…" : "Add to Cart"}</span>
               </motion.button>
             )}
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={product.stock <= 0}
+              className="inline-flex h-10 items-center rounded-xl border border-orange-400/70 px-4 text-sm font-bold text-white transition-colors hover:bg-orange-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+              data-ocid="hero-buy-now-btn"
+            >
+              Buy Now
+            </button>
           </motion.div>
 
           {/* Trust badges */}
@@ -978,7 +1012,10 @@ function AnchorNav({
 }
 
 // ─── Storytelling Sections ────────────────────────────────────────────────────
-function StorySection({ overview, title, accent }: { overview: string; title: string; accent: string }) {
+function StorySection({ overview, title, accent, product }: { overview: string; title: string; accent: string; product: AdminProduct }) {
+  const hasResources = Boolean(
+    getManualDownloadUrl(product.manualUrl) || getYouTubeWatchUrl(product.demoVideoUrl),
+  );
   return (
     <section
       id="overview"
@@ -1127,7 +1164,7 @@ function StorySection({ overview, title, accent }: { overview: string; title: st
             <span className="h-px w-8 bg-cyan-200/40" />
           </div>
 
-          <div className="relative grid items-center gap-10 lg:grid-cols-[1.25fr_0.75fr]">
+          <div className={`relative grid gap-10 lg:grid-cols-[1.25fr_0.75fr] ${hasResources ? "items-start" : "items-center"}`}>
             <div>
               <div className="mb-8">
                 <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">
@@ -1161,45 +1198,114 @@ function StorySection({ overview, title, accent }: { overview: string; title: st
               </motion.div>
             </div>
 
-            <div className="relative min-h-[280px] overflow-hidden rounded-3xl border border-white/10 bg-[#0b1729]/80 p-6 sm:p-8">
-              <motion.div
-                aria-hidden
-                className="absolute -right-16 -top-16 h-48 w-48 rounded-full border border-cyan-300/20"
-                animate={{ rotate: 360 }}
-                transition={{ duration: 18, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
-              />
-              <motion.div
-                aria-hidden
-                className="absolute -right-7 -top-7 h-28 w-28 rounded-full border border-orange-300/20"
-                animate={{ rotate: -360 }}
-                transition={{ duration: 11, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
-              />
-              <p className="relative text-xs font-bold uppercase tracking-[0.22em] text-white/40">Your build journey</p>
-              <div className="relative mt-7 space-y-5">
-                {[
-                  { icon: GraduationCap, title: "Learn", text: "Understand the basics faster." },
-                  { icon: Lightbulb, title: "Build", text: "Turn ideas into working projects." },
-                  { icon: Check, title: "Experiment", text: "Test, improve, and keep creating." },
-                ].map(({ icon: Icon, title, text }, index) => (
-                  <motion.div
-                    key={title}
-                    initial={{ opacity: 0, x: 16 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.45, delay: index * 0.12 }}
-                    className="flex items-center gap-3"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-300/10 text-cyan-200"><Icon className="h-5 w-5" /></span>
-                    <span><strong className="block text-sm text-white">{title}</strong><span className="text-xs text-white/50">{text}</span></span>
-                  </motion.div>
-                ))}
+            <div className="space-y-5">
+              <KitResources product={product} />
+              <div className="relative min-h-[280px] overflow-hidden rounded-3xl border border-white/10 bg-[#0b1729]/80 p-6 sm:p-8">
+                <motion.div
+                  aria-hidden
+                  className="absolute -right-16 -top-16 h-48 w-48 rounded-full border border-cyan-300/20"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 18, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
+                />
+                <motion.div
+                  aria-hidden
+                  className="absolute -right-7 -top-7 h-28 w-28 rounded-full border border-orange-300/20"
+                  animate={{ rotate: -360 }}
+                  transition={{ duration: 11, repeat: Number.POSITIVE_INFINITY, ease: "linear" }}
+                />
+                <p className="relative text-xs font-bold uppercase tracking-[0.22em] text-white/40">Your build journey</p>
+                <div className="relative mt-7 space-y-5">
+                  {[
+                    { icon: GraduationCap, title: "Learn", text: "Understand the basics faster." },
+                    { icon: Lightbulb, title: "Build", text: "Turn ideas into working projects." },
+                    { icon: Check, title: "Experiment", text: "Test, improve, and keep creating." },
+                  ].map(({ icon: Icon, title, text }, index) => (
+                    <motion.div
+                      key={title}
+                      initial={{ opacity: 0, x: 16 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.45, delay: index * 0.12 }}
+                      className="flex items-center gap-3"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-300/10 text-cyan-200"><Icon className="h-5 w-5" /></span>
+                      <span><strong className="block text-sm text-white">{title}</strong><span className="text-xs text-white/50">{text}</span></span>
+                    </motion.div>
+                  ))}
+                </div>
+                <div className="absolute bottom-5 right-6 text-4xl font-black tracking-tighter text-white/[0.04]">TINKRO</div>
               </div>
-              <div className="absolute bottom-5 right-6 text-4xl font-black tracking-tighter text-white/[0.04]">TINKRO</div>
             </div>
           </div>
         </motion.div>
       </div>
     </section>
+  );
+}
+
+export function KitResources({ product }: { product: AdminProduct }) {
+  const manualUrl = getManualDownloadUrl(product.manualUrl);
+  const videoUrl = getYouTubeWatchUrl(product.demoVideoUrl);
+  if (!manualUrl && !videoUrl) return null;
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-orange-300/30 bg-gradient-to-br from-[#263041] via-[#172437] to-[#201e30] p-5 shadow-[0_12px_35px_rgba(2,8,23,0.3)] sm:p-6">
+      <div className="pointer-events-none absolute -right-10 -top-20 h-40 w-40 rounded-full bg-orange-400/15 blur-3xl" aria-hidden="true" />
+      <div className="relative flex flex-col gap-5">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-orange-100">
+            <span className="h-1.5 w-1.5 rounded-full bg-orange-300 motion-safe:animate-pulse" aria-hidden="true" />
+            Kit learning resources
+          </span>
+          <h3 className="mt-3 font-display text-xl font-bold text-white sm:text-2xl">
+            Ready to build? <span className="text-orange-300">Start here.</span>
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-white/70">
+            Access the resources available for this kit.
+          </p>
+        </div>
+        <div className="grid gap-3">
+          {manualUrl && (
+            <a
+              href={manualUrl}
+              className="group block rounded-xl border border-orange-300/40 bg-orange-300/[0.08] p-4 text-left shadow-[0_6px_24px_rgba(251,146,60,0.12)] transition-colors hover:border-orange-200/80 hover:bg-orange-300/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-200 motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:-translate-y-1"
+            >
+              <span className="flex items-center gap-3">
+                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-orange-200/30 bg-orange-300/15 text-orange-100" aria-hidden="true">
+                  <FileText className="h-8 w-8" />
+                  <span className="absolute -bottom-1 rounded bg-orange-300 px-1 text-[9px] font-black leading-4 text-[#3b1b0c]">PDF</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-base font-bold text-white">Kit Manual</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-orange-100/75">Step-by-step instructions</span>
+                </span>
+              </span>
+              <span className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-orange-300 to-amber-300 px-4 py-3 text-sm font-bold text-[#3b1b0c] shadow-[0_6px_20px_rgba(251,146,60,0.28)] transition-colors group-hover:from-orange-200 group-hover:to-amber-200">
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download Now
+              </span>
+            </a>
+          )}
+          {videoUrl && (
+            <a
+              href={videoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 rounded-xl border border-orange-200/35 bg-orange-300/[0.12] p-4 text-left shadow-[0_6px_20px_rgba(251,146,60,0.08)] transition-colors hover:border-orange-200/80 hover:bg-orange-300/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-200 motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:-translate-y-1"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-300/20 text-orange-100">
+                <Play className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-white">Watch on YouTube</span>
+                <span className="mt-1 block text-xs text-orange-100/70">Opens video in a new tab</span>
+              </span>
+              <ExternalLink className="h-4 w-4 shrink-0 text-orange-100/70 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1593,7 +1699,7 @@ function getProductInfoItems(product: AdminProduct) {
 function KitContentsSection({ product }: { product: AdminProduct }) {
   const [open, setOpen] = useState(false);
   const contents = useMemo(
-    () => product.kitContents?.length ? product.kitContents : product.packageContents ?? [],
+    () => getKitContents(product),
     [product.kitContents, product.packageContents],
   );
   const productInfoItems = useMemo(() => getProductInfoItems(product), [product]);
@@ -1881,7 +1987,7 @@ function ProductDetailsHub({ product }: { product: AdminProduct }) {
         <section className="py-16 lg:py-24 bg-muted/30" aria-labelledby="related-products-heading">
           <div className="max-w-7xl mx-auto px-6 lg:px-12">
             <div className="flex items-end justify-between gap-4 mb-8"><div><span className="text-sm font-bold uppercase tracking-widest text-primary">Keep exploring</span><h2 id="related-products-heading" className="font-display font-bold text-3xl lg:text-4xl mt-3 text-foreground">You may also need</h2></div><button type="button" onClick={() => navigate({ to: "/products", search: { category: product.category } })} className="text-sm font-semibold text-primary hover:underline">View category →</button></div>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{relatedProducts.map((item) => <button type="button" key={item.id} onClick={() => window.location.assign(`/product/${getProductRouteParam(item)}`)} className="text-left rounded-2xl border border-border bg-card p-4 transition hover:-translate-y-1 hover:shadow-lg"><img src={item.images?.[0] ?? item.image ?? "/placeholder.jpg"} alt={getProductImageAlt(item.name)} className="aspect-square w-full rounded-xl object-contain bg-muted/30" loading="lazy" /><p className="mt-4 line-clamp-2 text-sm font-semibold text-foreground">{item.name}</p><p className="mt-2 font-bold text-primary">₹{item.price.toLocaleString("en-IN")}</p></button>)}</div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{relatedProducts.map((item) => <button type="button" key={item.id} onClick={() => { void navigate({ to: "/product/$slug", params: { slug: getProductRouteParam(item) } }); window.scrollTo({ top: 0 }); }} className="text-left rounded-2xl border border-border bg-card p-4 transition hover:-translate-y-1 hover:shadow-lg"><img src={item.images?.[0] ?? item.image ?? "/placeholder.jpg"} alt={getProductImageAlt(item.name)} className="aspect-square w-full rounded-xl object-contain bg-muted/30" loading="lazy" /><p className="mt-4 line-clamp-2 text-sm font-semibold text-foreground">{item.name}</p><p className="mt-2 font-bold text-primary">₹{item.price.toLocaleString("en-IN")}</p></button>)}</div>
           </div>
         </section>
       )}
@@ -2026,11 +2132,16 @@ function StickyBuyPanel({
   selectedVariant,
 }: { product: AdminProduct; heroImage: string; selectedVariant?: { id: string; label: string; qty: number; price: number } }) {
   const [visible, setVisible] = useState(false);
-  const [qty, setQty] = useState(1);
+  const minimumOrderQty = getMinimumOrderQuantity(product.minOrderQty);
+  const [qty, setQty] = useState(minimumOrderQty);
   const [isAdding, setIsAdding] = useState(false);
   const { addToast } = useToastContext();
   const addItem = useCartStore((s) => s.addItem);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setQty((current) => Math.max(minimumOrderQty, current));
+  }, [minimumOrderQty]);
 
   useEffect(() => {
     function onScroll() {
@@ -2042,17 +2153,18 @@ function StickyBuyPanel({
 
   function handleAdd() {
     setIsAdding(true);
-    const itemPayload: any = {
+    const itemPayload: Parameters<typeof addItem>[0] = {
       productId: product.id,
       name: product.name,
       image: heroImage,
       price: selectedVariant ? selectedVariant.price : product.price,
+      minOrderQty: product.minOrderQty,
+      ...(selectedVariant ? {
+        variantId: selectedVariant.id,
+        variantLabel: selectedVariant.label,
+        packQty: selectedVariant.qty,
+      } : {}),
     };
-    if (selectedVariant) {
-      itemPayload.variantId = selectedVariant.id;
-      itemPayload.variantLabel = selectedVariant.label;
-      itemPayload.packQty = selectedVariant.qty;
-    }
     addItem(itemPayload, qty);
     setTimeout(() => {
       setIsAdding(false);
@@ -2064,22 +2176,24 @@ function StickyBuyPanel({
   }
 
   function handleBuyNow() {
-    const itemPayload: any = {
+    const itemPayload: Parameters<typeof addItem>[0] = {
       productId: product.id,
       name: product.name,
       image: heroImage,
       price: selectedVariant ? selectedVariant.price : product.price,
+      minOrderQty: product.minOrderQty,
+      ...(selectedVariant ? {
+        variantId: selectedVariant.id,
+        variantLabel: selectedVariant.label,
+        packQty: selectedVariant.qty,
+      } : {}),
     };
-    if (selectedVariant) {
-      itemPayload.variantId = selectedVariant.id;
-      itemPayload.variantLabel = selectedVariant.label;
-      itemPayload.packQty = selectedVariant.qty;
-    }
     addItem(itemPayload, qty);
     navigate({ to: "/checkout" });
   }
 
-  const showOriginal = product.originalPrice > product.price;
+  const displayPrice = selectedVariant?.price ?? product.price;
+  const showOriginal = !selectedVariant && product.originalPrice > product.price;
   const discountPct = showOriginal
     ? Math.round(
         ((product.originalPrice - product.price) / product.originalPrice) * 100,
@@ -2108,13 +2222,13 @@ function StickyBuyPanel({
             }}
           >
             <div className="flex flex-col sm:flex-row items-center gap-4 p-4 sm:p-5">
-              <div className="flex-1 min-w-0">
-                <p className="font-display font-bold text-white truncate text-sm sm:text-base">
+              <div className="w-full min-w-0 flex-1 sm:w-auto">
+                <p className="font-display font-bold text-white line-clamp-2 break-words text-sm sm:line-clamp-none sm:truncate sm:text-base">
                   {product.name}
                 </p>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="font-bold text-lg sm:text-xl gradient-text-orange">
-                    ₹{product.price.toLocaleString()}
+                    ₹{displayPrice.toLocaleString()}
                   </span>
                   {showOriginal && (
                     <span className="text-white/40 text-sm line-through">
@@ -2135,8 +2249,9 @@ function StickyBuyPanel({
               >
                 <button
                   type="button"
-                  onClick={() => setQty((p) => Math.max(1, p - 1))}
-                  className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-colors font-bold text-lg"
+                  onClick={() => setQty((p) => Math.max(minimumOrderQty, p - 1))}
+                  disabled={qty <= minimumOrderQty}
+                  className="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-colors font-bold text-lg disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Decrease quantity"
                   data-ocid="qty-decrease"
                 >
@@ -2164,7 +2279,7 @@ function StickyBuyPanel({
                   onClick={handleAdd}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
-                  disabled={isAdding}
+                  disabled={isAdding || product.stock <= 0}
                   type="button"
                   className="relative overflow-hidden rounded-xl px-5 py-3 sm:py-3.5 font-display font-bold text-sm sm:text-base shadow-sm transition-all duration-200 disabled:opacity-70 border"
                   style={{
@@ -2190,10 +2305,11 @@ function StickyBuyPanel({
                 </motion.button>
                 <motion.button
                   onClick={handleBuyNow}
+                  disabled={product.stock <= 0}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
                   type="button"
-                  className="relative overflow-hidden rounded-xl px-6 py-3 sm:py-3.5 font-display font-bold text-white text-sm sm:text-base shadow-glow-orange transition-all duration-200"
+                  className="relative overflow-hidden rounded-xl px-6 py-3 sm:py-3.5 font-display font-bold text-white text-sm sm:text-base shadow-glow-orange transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60"
                   style={{
                     background:
                       "linear-gradient(135deg, #F47B20 0%, #F5A623 100%)",
@@ -2223,6 +2339,17 @@ export function ProductDetailPage() {
     setSelectedVariantId(product?.variants?.[0]?.id ?? null);
   }, [product]);
   const [anchorVisible, setAnchorVisible] = useState(false);
+  const recordViewed = useRecentlyViewedStore((s) => s.record);
+  useEffect(() => {
+    if (!product?.id) return;
+    recordViewed({
+      productId: product.id,
+      slug: getProductRouteParam(product),
+      name: product.name,
+      image: product.images?.[0] ?? product.image ?? "",
+      price: Number(product.price ?? 0),
+    });
+  }, [product, recordViewed]);
   const navigate = useNavigate();
   const heroImage = product?.images?.[0] ?? product?.image ?? "/placeholder.jpg";
   const experienceCopy = product ? getProductExperienceCopy(product) : null;
@@ -2257,16 +2384,19 @@ export function ProductDetailPage() {
     [product?.reviewsArray],
   );
 
+  const hasKitResources = Boolean(
+    getManualDownloadUrl(product?.manualUrl) || getYouTubeWatchUrl(product?.demoVideoUrl),
+  );
   const anchors = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [];
-    if (overviewText) list.push({ id: "overview", label: "Overview" });
+    if (overviewText || hasKitResources) list.push({ id: "overview", label: "Overview" });
     if (videoEmbedUrl) list.push({ id: "video-section", label: "Demo Video" });
-    if ((product?.kitContents?.length ?? product?.packageContents?.length ?? 0) > 0)
+    if (product && getKitContents(product).length > 0)
       list.push({ id: "kit-contents", label: "Kit Contents" });
     if (useCases.length > 0) list.push({ id: "use-cases", label: "Use Cases" });
     if (reviews.length > 0) list.push({ id: "reviews", label: "Reviews" });
     return list;
-  }, [overviewText, videoEmbedUrl, product?.kitContents?.length, product?.packageContents?.length, useCases.length, reviews.length]);
+  }, [overviewText, hasKitResources, videoEmbedUrl, product?.kitContents?.length, product?.packageContents?.length, useCases.length, reviews.length]);
 
   // Scroll to top on mount (when navigating to product view)
   useEffect(() => {
@@ -2515,18 +2645,34 @@ export function ProductDetailPage() {
         selectedVariantId={selectedVariantId}
         onSelectVariant={setSelectedVariantId}
       />
+      <ProductExtras
+        productId={product.id}
+        name={product.name}
+        price={Number(product.price ?? 0)}
+        inStock={product.inStock !== false && Number(product.stock ?? 0) > 0}
+      />
       {overviewText && experienceCopy && (
         <StorySection
           overview={overviewText}
           title={experienceCopy.title}
           accent={experienceCopy.accent}
+          product={product}
         />
+      )}
+      {!overviewText && hasKitResources && (
+        <section id="overview" className="bg-[#0d1b2f] px-6 py-12 lg:px-12">
+          <div className="mx-auto max-w-6xl">
+            <KitResources product={product} />
+          </div>
+        </section>
       )}
       <ProductDetailsHub product={product} />
       {videoEmbedUrl && <VideoSection videoUrl={videoEmbedUrl} />}
       <KitContentsSection product={product} />
       <UseCasesSection useCases={useCases} />
       <ReviewsSection reviews={reviews} />
+      <ProductPhotoReviews productId={product.id} />
+      <RecentlyViewed excludeId={product.id} />
       {/* Final CTA */}
       <section
         className="py-24 text-center"

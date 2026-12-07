@@ -2,6 +2,7 @@ import { useAdminAuth } from "@/context/AdminAuthContext";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import {
   downloadImportReport,
+  DEFAULT_IMPORT_OPTIONS,
   getAutoColumnMapping,
   parseBulkImportFile,
   readImportHistory,
@@ -9,6 +10,7 @@ import {
   saveImportHistory,
   type ImportColumnMapping,
   type ImportOptions,
+  type ImportIssue,
   type ImportReport,
   type ParsedImportFile,
 } from "@/lib/bulkProductImport";
@@ -69,19 +71,12 @@ const TARGET_FIELDS = [
   "difficulty",
   "images",
   "gallery",
+  "downloads",
+  "documents",
+  "certifications",
 ] as const;
 
-const initialOptions: ImportOptions = {
-  createNewProducts: true,
-  updateExistingProducts: true,
-  skipExistingProducts: false,
-  replaceExistingProducts: false,
-  updateOnlySeo: false,
-  updateOnlyPrice: false,
-  updateOnlyStock: false,
-  dryRun: true,
-  generateMissingSeo: true,
-};
+const initialOptions: ImportOptions = DEFAULT_IMPORT_OPTIONS;
 
 function formatValue(value: unknown) {
   if (value === null || value === undefined) return "";
@@ -104,6 +99,7 @@ export function AdminBulkImportPage() {
     warnings: number;
   }>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [validationIssues, setValidationIssues] = useState<ImportIssue[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("Upload an .xlsx, .xls, or .csv file to begin.");
@@ -133,6 +129,7 @@ export function AdminBulkImportPage() {
       // Store first data row SKU globally for end-to-end tracing in other modules
       // No runtime tracing in production
       setValidationSummary(null);
+      setValidationIssues([]);
       setReport(null);
       setMessage(`Preview ready for ${parsed.rows.length} rows from ${parsed.sheetName}.`);
     } catch (error) {
@@ -168,7 +165,7 @@ export function AdminBulkImportPage() {
         };
       });
 
-      const { summary } = await import("@/lib/bulkProductImport").then((module) =>
+      const validation = await import("@/lib/bulkProductImport").then((module) =>
         module.validateBulkImportRows({
           rows: parsedFile.rows,
           mapping,
@@ -178,9 +175,12 @@ export function AdminBulkImportPage() {
         }),
       );
 
-      setValidationSummary(summary);
-      setMessage(`Validation complete. ${summary.rowsToCreate} create, ${summary.rowsToUpdate} update, ${summary.rowsToSkip} skip.`);
-      addToast("Dry Run completed successfully.", summary.errors || summary.warnings ? "info" : "success");
+      setValidationSummary(validation.summary);
+      setValidationIssues(
+        validation.rows.flatMap((row) => row.issues),
+      );
+      setMessage(`Validation complete. ${validation.summary.rowsToCreate} create, ${validation.summary.rowsToUpdate} update, ${validation.summary.rowsToSkip} skip.`);
+      addToast("Dry Run completed.", validation.summary.errors || validation.summary.warnings ? "info" : "success");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Validation failed.");
     } finally {
@@ -190,6 +190,7 @@ export function AdminBulkImportPage() {
 
   async function handleImport() {
     if (!parsedFile) return;
+    if (!options.dryRun && !confirmExistingProductUpdates()) return;
     addToast(options.dryRun ? "Running Dry Run..." : "Import started...", "info");
 
     setIsProcessing(true);
@@ -214,6 +215,7 @@ export function AdminBulkImportPage() {
         setHistory(readImportHistory());
       }
       setValidationSummary(result.validation.summary);
+      setValidationIssues(result.validation.rows.flatMap((row) => row.issues));
       setMessage(options.dryRun ? "Dry run completed. No Firestore writes were made." : "Import completed successfully.");
       if (result.report.rowsImported === 0) {
         addToast("No changes detected.", "info");
@@ -234,6 +236,7 @@ export function AdminBulkImportPage() {
   // reliably start a true import regardless of the checkbox state.
   async function handleRealImport() {
     if (!parsedFile) return;
+    if (!confirmExistingProductUpdates()) return;
     addToast("Import started...", "info");
 
     setIsProcessing(true);
@@ -259,6 +262,7 @@ export function AdminBulkImportPage() {
       setHistory(readImportHistory());
 
       setValidationSummary(result.validation.summary);
+      setValidationIssues(result.validation.rows.flatMap((row) => row.issues));
       setMessage("Import completed successfully.");
 
       if (result.report.rowsImported === 0) {
@@ -277,10 +281,71 @@ export function AdminBulkImportPage() {
   }
 
   function handleOptionChange(field: keyof ImportOptions, value: boolean) {
-    setOptions((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    setOptions((current) => {
+      const next = { ...current, [field]: value };
+      if (!value) return next;
+
+      if (field === "skipExistingProducts") {
+        return {
+          ...next,
+          updateExistingProducts: false,
+          replaceExistingProducts: false,
+          updateOnlySeo: false,
+          updateOnlyPrice: false,
+          updateOnlyStock: false,
+        };
+      }
+
+      if (field === "replaceExistingProducts") {
+        return {
+          ...next,
+          skipExistingProducts: false,
+          updateExistingProducts: true,
+          updateOnlySeo: false,
+          updateOnlyPrice: false,
+          updateOnlyStock: false,
+        };
+      }
+
+      if (
+        field === "updateExistingProducts" ||
+        field === "updateOnlySeo" ||
+        field === "updateOnlyPrice" ||
+        field === "updateOnlyStock"
+      ) {
+        return {
+          ...next,
+          skipExistingProducts: false,
+          ...(field === "updateOnlySeo" ||
+          field === "updateOnlyPrice" ||
+          field === "updateOnlyStock"
+            ? {
+                replaceExistingProducts: false,
+                updateOnlySeo: field === "updateOnlySeo",
+                updateOnlyPrice: field === "updateOnlyPrice",
+                updateOnlyStock: field === "updateOnlyStock",
+              }
+            : {}),
+        };
+      }
+
+      return next;
+    });
+  }
+
+  function confirmExistingProductUpdates() {
+    const willUpdateExisting =
+      !options.skipExistingProducts &&
+      (options.updateExistingProducts ||
+        options.replaceExistingProducts ||
+        options.updateOnlySeo ||
+        options.updateOnlyPrice ||
+        options.updateOnlyStock);
+    if (!willUpdateExisting) return true;
+
+    return window.confirm(
+      "Rows with an existing SKU will update that product. Its SKU and current images will stay unchanged unless Replace Existing Products is enabled. Continue?",
+    );
   }
 
   function handleMappingChange(field: string, header: string) {
@@ -308,7 +373,7 @@ export function AdminBulkImportPage() {
                   <ShieldCheck size={16} className="text-orange-400" />
                   Uses existing products collection only
                 </div>
-                <div className="mt-1 text-xs text-white/50">No separate collection, no placeholder rows, and no image import.</div>
+                <div className="mt-1 text-xs text-white/50">Imports into the existing products collection; public image URLs are supported.</div>
               </div>
             </div>
           </div>
@@ -390,7 +455,7 @@ export function AdminBulkImportPage() {
                     ["createNewProducts", "Create New Products"],
                     ["updateExistingProducts", "Update Existing Products"],
                     ["skipExistingProducts", "Skip Existing Products"],
-                    ["replaceExistingProducts", "Replace Existing Products"],
+                    ["replaceExistingProducts", "Replace Existing Products (incl. images)"],
                     ["updateOnlySeo", "Update Only SEO"],
                     ["updateOnlyPrice", "Update Only Price"],
                     ["updateOnlyStock", "Update Only Stock"],
@@ -466,6 +531,31 @@ export function AdminBulkImportPage() {
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-white/55">Run validation to see the import impact before writing any products.</p>
+                )}
+                {validationIssues.length > 0 && (
+                  <div
+                    className="mt-4 max-h-72 overflow-y-auto rounded-xl border border-white/10 p-3"
+                    aria-live="polite"
+                  >
+                    <h3 className="font-semibold text-white">Validation details</h3>
+                    <ul className="mt-2 space-y-2">
+                      {validationIssues.slice(0, 40).map((issue) => (
+                        <li
+                          key={`${issue.row}-${issue.type}-${issue.message}`}
+                          className={`text-xs ${
+                            issue.type === "error" ? "text-red-300" : "text-amber-200"
+                          }`}
+                        >
+                          Row {issue.row}: {issue.message}
+                        </li>
+                      ))}
+                    </ul>
+                    {validationIssues.length > 40 && (
+                      <p className="mt-2 text-xs text-white/50">
+                        Showing 40 of {validationIssues.length} issues. Download the import report for the full list.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </section>

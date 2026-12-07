@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, lazy, useEffect } from "react";
+import { HeroSection } from "../components/HeroSection";
+import { useNavigate } from "@tanstack/react-router";
 const CategoriesSection = lazy(() =>
   import("../components/CategoriesSection").then((m) => ({ default: m.CategoriesSection })),
 );
@@ -8,9 +10,6 @@ const LabTiersSection = lazy(() =>
 );
 const FeaturedProducts = lazy(() =>
   import("../components/FeaturedProducts").then((m) => ({ default: m.FeaturedProducts })),
-);
-const HeroSection = lazy(() =>
-  import("../components/HeroSection").then((m) => ({ default: m.HeroSection })),
 );
 const WhyChooseTinkro = lazy(() =>
   import("../components/ContentSections").then((m) => ({ default: m.WhyChooseTinkro })),
@@ -23,9 +22,6 @@ const StarterJourneySection = lazy(() =>
 );
 const StorytellingSection = lazy(() =>
   import("../components/ContentSections").then((m) => ({ default: m.StorytellingSection })),
-);
-const TestimonialsSection = lazy(() =>
-  import("../components/TestimonialsSection").then((m) => ({ default: m.TestimonialsSection })),
 );
 const FinalCTASection = lazy(() =>
   import("../components/ContentSections").then((m) => ({ default: m.FinalCTASection })),
@@ -239,49 +235,6 @@ const howItWorksSteps = [
   },
 ];
 
-const testimonials = [
-  {
-    id: "t1",
-    name: "Dr.Priya Sharma",
-    role: "",
-    organization: "Delhi Public School, Indore",
-    content:
-      "Tinkro transformed our STEM lab into a genuine innovation hub. Students are building robots from day one. The curriculum is brilliant and teacher support is excellent.",
-    avatar: "/assets/generated/avatar-principal.jpg",
-    rating: 5,
-  },
-  {
-    id: "t2",
-    name: "Arjun Mehta",
-    role: "Student, Grade 10",
-    organization: "Ryan International School",
-    content:
-      "I built my first self-driving robot in just 3 weeks using Tinkro's Explorer Kit. The step-by-step guide made it super easy. Now I want to do engineering!",
-    avatar: "/assets/generated/avatar-student.jpg",
-    rating: 5,
-  },
-  {
-    id: "t3",
-    name: "Sunita Reddy",
-    role: "Parent",
-    organization: "Ratlam, Madhya Pradesh",
-    content:
-      "My daughter was afraid of technology. After 2 months with Tinkro kits, she coded her own weather station. The quality is outstanding and completely worth every rupee.",
-    avatar: "/assets/generated/avatar-parent.jpg",
-    rating: 5,
-  },
-  {
-    id: "t4",
-    name: "Vikram Nair",
-    role: "STEM Coordinator",
-    organization: "Indore",
-    content:
-      "Tinkro's advanced lab setup with AI and IoT modules puts us ahead of any school in the region. The post-installation support team is incredibly responsive.",
-    avatar: "/assets/generated/avatar-coordinator.jpg",
-    rating: 5,
-  },
-];
-
 const HOME_URL = `${SITE_URL}/`;
 const LOGO_URL = `${SITE_URL}/assets/brand/logo.png`;
 const HERO_IMAGE_URL = `${SITE_URL}/assets/generated/hero-robot-3d.dim_800x900.png`;
@@ -302,6 +255,7 @@ export function HomePage() {
   const { categories, loading: categoriesLoading } = useCategories();
   const { labSetups, loading: labSetupsLoading } = useLabSetups();
   const { banners, loading: bannersLoading } = useBanners();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const title =
@@ -328,24 +282,6 @@ export function HomePage() {
     upsertMetaTag("name", "twitter:image", HERO_IMAGE_URL);
     upsertMetaTag("name", "twitter:image:alt", "Tinkro robotics and STEM learning kits");
   }, [categories.length]);
-
-  useEffect(() => {
-    const heroPreload = document.createElement("link");
-    heroPreload.setAttribute("rel", "preload");
-    heroPreload.setAttribute("as", "image");
-    heroPreload.setAttribute(
-      "href",
-      "/assets/generated/hero-robot-3d.dim_800x900.png",
-    );
-    heroPreload.setAttribute("fetchpriority", "high");
-    heroPreload.setAttribute("type", "image/png");
-    heroPreload.setAttribute("data-hero-preload", "true");
-    document.head.appendChild(heroPreload);
-
-    return () => {
-      heroPreload.remove();
-    };
-  }, []);
 
   useEffect(() => {
     const title =
@@ -427,7 +363,7 @@ export function HomePage() {
           },
           potentialAction: {
             "@type": "SearchAction",
-            target: `${SITE_URL}/products?category={search_term_string}`,
+            target: `${SITE_URL}/products?q={search_term_string}`,
             "query-input": "required name=search_term_string",
           },
         },
@@ -508,66 +444,15 @@ export function HomePage() {
 
   return (
     <>
-      {/* Hero — show skeleton while banners load */}
-      <AnimatePresence mode="wait">
-        {bannersLoading ? (
-          <motion.div
-            key="hero-skeleton"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <HeroSkeleton />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="hero-content"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
-          >
-            <Suspense fallback={<HeroSkeleton />}>
-              <HeroSection
-                banners={banners}
-                loading={false}
-                onShopNow={() => {
-                  window.location.href = "/products#all-products";
-                }}
-                onExploreLabs={() => scrollTo("lab-tiers")}
-              />
-            </Suspense>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <Suspense fallback={null}>
-        <WhyChooseTinkro />
-      </Suspense>
-
-      {/* Featured Products — show skeleton while loading */}
-      <AnimatePresence mode="wait">
-        {productsLoading ? (
-          <motion.div
-            key="products-skeleton"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <ProductsSkeleton />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="products-content"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
-          >
-            <Suspense fallback={<ProductsSkeleton />}>
-              <FeaturedProducts products={products} loading={false} />
-            </Suspense>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Hero renders instantly; media slots in when banners arrive */}
+      <HeroSection
+        banners={banners}
+        loading={bannersLoading}
+        onShopNow={() => {
+          navigate({ to: "/products", hash: "all-products" });
+        }}
+        onExploreLabs={() => scrollTo("lab-tiers")}
+      />
 
       {/* Categories — show skeleton while loading */}
       <AnimatePresence mode="wait">
@@ -576,7 +461,7 @@ export function HomePage() {
             key="categories-skeleton"
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.1 }}
           >
             <CategoriesSkeleton />
           </motion.div>
@@ -585,7 +470,7 @@ export function HomePage() {
             key="categories-content"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.2 }}
           >
             <Suspense fallback={<CategoriesSkeleton />}>
               <CategoriesSection categories={categories} loading={false} />
@@ -594,6 +479,41 @@ export function HomePage() {
         )}
       </AnimatePresence>
 
+      {/* Featured Products — show skeleton while loading */}
+      <AnimatePresence mode="wait">
+        {productsLoading ? (
+          <motion.div
+            key="products-skeleton"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.1 }}
+          >
+            <ProductsSkeleton />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="products-content"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+          >
+            <Suspense fallback={<ProductsSkeleton />}>
+              <FeaturedProducts products={products} loading={false} />
+            </Suspense>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <Suspense fallback={null}>
+        <WhyChooseTinkro />
+      </Suspense>
+      <Suspense fallback={null}>
+        <HowItWorksSection steps={howItWorksSteps} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <StarterJourneySection />
+      </Suspense>
+
       {/* Lab Tiers — show skeleton while loading */}
       <AnimatePresence mode="wait">
         {labSetupsLoading ? (
@@ -601,7 +521,7 @@ export function HomePage() {
             key="lab-skeleton"
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.1 }}
           >
             <LabsTiersSkeleton />
           </motion.div>
@@ -610,7 +530,7 @@ export function HomePage() {
             key="lab-content"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.2 }}
           >
             <Suspense fallback={<LabsTiersSkeleton />}>
               <LabTiersSection labSetups={labSetups} loading={false} />
@@ -620,16 +540,7 @@ export function HomePage() {
       </AnimatePresence>
 
       <Suspense fallback={null}>
-        <HowItWorksSection steps={howItWorksSteps} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <StarterJourneySection />
-      </Suspense>
-      <Suspense fallback={null}>
         <StorytellingSection />
-      </Suspense>
-      <Suspense fallback={null}>
-        <TestimonialsSection testimonials={testimonials} />
       </Suspense>
       <Suspense fallback={null}>
         <FinalCTASection />
